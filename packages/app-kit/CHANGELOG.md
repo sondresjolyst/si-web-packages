@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.8.0...app-kit-v1.9.0) (2026-12-05)
+
+
+### Features
+
+* **session:** let SessionExpiryGuard put its banner at the top ([#163](https://github.com/sondresjolyst/si-web-packages/issues/163)) ([f51f179](https://github.com/sondresjolyst/si-web-packages/commit/f51f179efc06c7f3cdfbac4062cbbed605156432))
+
 ## [1.8.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.7.0...app-kit-v1.8.0) (2026-11-23)
 
 
