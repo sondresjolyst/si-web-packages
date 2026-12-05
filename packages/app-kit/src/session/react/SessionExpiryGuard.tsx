@@ -252,7 +252,8 @@ export function SessionExpiryGuard({
         {expired ? text.expiredBody : ""}
       </div>
       {(expired || minutesLeft != null) && (
-        <div className={`fixed inset-x-0 ${BANNER_POSITION[position]}`}>
+        // The backing keeps a see-through warning colour readable over the page.
+        <div className={`fixed inset-x-0 bg-session-banner-bg ${BANNER_POSITION[position]}`}>
           <Alert variant="warning" role="none">
             <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
               <span>{expired ? text.expiredBody : countdown(minutesLeft)}</span>

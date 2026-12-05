@@ -134,6 +134,7 @@ describe("SessionExpiryGuard", () => {
     const banner = screen.getByRole("button", { name: text.reSignIn }).closest(".fixed");
     expect(banner).toHaveClass("bottom-0");
     expect(banner).not.toHaveClass("top-0");
+    expect(banner).toHaveClass("bg-session-banner-bg");
   });
 
   it("puts the banner at the top, stacked at z-50, when asked", () => {
