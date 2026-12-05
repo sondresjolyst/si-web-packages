@@ -104,4 +104,5 @@
   --color-dialog-bg: var(--color-white);
   --color-dialog-title: var(--color-gray-900);
   --color-dialog-text: var(--color-gray-600);
+  --color-session-banner-bg: var(--color-white);
 }

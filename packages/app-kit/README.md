@@ -2360,6 +2360,7 @@ The components draw every color, corner radius, and label size from theme variab
 | `--color-dialog-bg` | white |
 | `--color-dialog-title` | gray 900 |
 | `--color-dialog-text` | gray 600 |
+| `--color-session-banner-bg` | white, the backing behind the `SessionExpiryGuard` banner |
 | `--color-state-heading` | gray 900, the heading of an `ErrorState` |
 | `--color-state-text` | gray 600, the text of an `ErrorState` or `NotFoundState` |
 | `--color-state-code` | gray 900, the code of a `NotFoundState` |
