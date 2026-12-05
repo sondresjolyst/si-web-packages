@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.1](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.9.0...app-kit-v1.9.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **session:** give the session banner a solid backing ([#166](https://github.com/sondresjolyst/si-web-packages/issues/166)) ([dbcff02](https://github.com/sondresjolyst/si-web-packages/commit/dbcff02facdf5121973b235c57edd0f1bda79a36))
+
 ## [1.9.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.8.0...app-kit-v1.9.0) (2026-12-05)
 
 
