@@ -136,7 +136,7 @@ describe("SessionExpiryGuard", () => {
     expect(banner).not.toHaveClass("top-0");
   });
 
-  it("puts the banner at the top above a sticky navbar when asked", () => {
+  it("puts the banner at the top, stacked at z-50, when asked", () => {
     sessionState = { data: session({ absoluteExpiresAt: Date.now() + 12 * 60 * 1000 }), status: "authenticated" };
 
     render(<SessionExpiryGuard loginHref="/login" position="top" />);
