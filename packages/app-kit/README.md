@@ -436,6 +436,7 @@ the page to another user.
 | `onRestored` | `() => void` | Runs after the prompt signs the user back in, such as to show a toast. |
 | `strings` | `TextOverrides<SessionExpiryGuardStrings>` | The guard's text. `{minutes}` in `expiringSoon` becomes the minutes left. |
 | `formStrings` | `TextOverrides<CredentialsFormStrings>` | The text of the form in the prompt. |
+| `position` | `"top" \| "bottom"` | The screen edge the banner sits on. The default is `"bottom"`. Use `"top"` when a bar fixed to the bottom would hide it. The top banner covers a sticky navbar while it shows. |
 
 ### `CredentialsForm`
 

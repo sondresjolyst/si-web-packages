@@ -126,6 +126,26 @@ describe("SessionExpiryGuard", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("puts the banner at the bottom by default", () => {
+    sessionState = { data: session({ absoluteExpiresAt: Date.now() + 12 * 60 * 1000 }), status: "authenticated" };
+
+    render(guard());
+
+    const banner = screen.getByRole("button", { name: text.reSignIn }).closest(".fixed");
+    expect(banner).toHaveClass("bottom-0");
+    expect(banner).not.toHaveClass("top-0");
+  });
+
+  it("puts the banner at the top, stacked at z-50, when asked", () => {
+    sessionState = { data: session({ absoluteExpiresAt: Date.now() + 12 * 60 * 1000 }), status: "authenticated" };
+
+    render(<SessionExpiryGuard loginHref="/login" position="top" />);
+
+    const banner = screen.getByRole("button", { name: text.reSignIn }).closest(".fixed");
+    expect(banner).toHaveClass("top-0", "z-50");
+    expect(banner).not.toHaveClass("bottom-0");
+  });
+
   it("does not warn while the cap is still far away", () => {
     sessionState = {
       data: session({ absoluteExpiresAt: Date.now() + 6 * 60 * 60 * 1000 }),

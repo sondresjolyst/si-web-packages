@@ -43,7 +43,15 @@ export interface SessionExpiryGuardProps {
   onRestored?: (() => void) | undefined;
   strings?: TextOverrides<SessionExpiryGuardStrings> | undefined;
   formStrings?: TextOverrides<CredentialsFormStrings> | undefined;
+  /** The screen edge the banner sits on. Defaults to the bottom. */
+  position?: "top" | "bottom" | undefined;
 }
+
+// The top banner stacks above a sticky navbar at z-40. The bottom one stays below a bar at z-50.
+const BANNER_POSITION = {
+  top: "top-0 z-50",
+  bottom: "bottom-0 z-40",
+} as const;
 
 type User = { id?: string; email?: string | null };
 type Owner = { id: string; email: string };
@@ -52,7 +60,13 @@ type Owner = { id: string; email: string };
  * Warns before the session's absolute expiry, and signs the user back in without leaving the page
  * when a request finds a dead session. Render it once, inside the SessionProvider.
  */
-export function SessionExpiryGuard({ loginHref, onRestored, strings, formStrings }: SessionExpiryGuardProps) {
+export function SessionExpiryGuard({
+  loginHref,
+  onRestored,
+  strings,
+  formStrings,
+  position = "bottom",
+}: SessionExpiryGuardProps) {
   const text = withDefaults(defaultSessionExpiryGuardStrings, strings);
   const { data: session, status } = useSession();
   const sessionInfo = session as { user?: User; error?: string; absoluteExpiresAt?: number } | null;
@@ -238,8 +252,7 @@ export function SessionExpiryGuard({ loginHref, onRestored, strings, formStrings
         {expired ? text.expiredBody : ""}
       </div>
       {(expired || minutesLeft != null) && (
-        // At the bottom, because a sticky navbar usually holds the top at the same stacking level.
-        <div className="fixed inset-x-0 bottom-0 z-40">
+        <div className={`fixed inset-x-0 ${BANNER_POSITION[position]}`}>
           <Alert variant="warning" role="none">
             <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
               <span>{expired ? text.expiredBody : countdown(minutesLeft)}</span>
