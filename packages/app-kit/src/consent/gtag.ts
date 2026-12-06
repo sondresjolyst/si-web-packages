@@ -127,7 +127,8 @@ function onConsentChange(): void {
  * Loads Google Analytics and starts it for `measurementId`. Call it only once the visitor has
  * consented. The consent defaults deny everything before any other command, and only
  * analytics_storage is granted. The ad signals stay denied, since this only measures. The first
- * start sends a page view for the page it happens on. Returns a function that lets go of this start,
+ * start, and the first after a stop or the last release, sends a page view for the page it happens
+ * on. Returns a function that lets go of this start,
  * such as when the mount goes away, or undefined when it already runs with another ID or other
  * rules. Once every start is let go, no event is sent.
  */
@@ -163,6 +164,9 @@ export function startGoogleAnalytics(measurementId: string, options: ConsentOpti
   } else if (!state.enabled) {
     setDisabled(measurementId, false);
     state.gtag("consent", "update", { analytics_storage: "granted" });
+    // The tag sent nothing while it was off, so the page where it resumes is counted here. config
+    // runs once per page, so it is not run again.
+    state.gtag("event", "page_view");
   }
   state.enabled = true;
   state.stopped = false;

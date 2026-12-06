@@ -2247,8 +2247,10 @@ So on withdrawal it sets Google's
 It also calls `gtag('consent', 'update', { analytics_storage: 'denied' })` once, and removes the
 `_ga` cookie and each `_ga_` cookie on the host and its parent domains, even those left from an
 earlier visit. When the last `GoogleAnalytics` goes away while consent holds, it sets the flag and
-keeps the cookies. The next start sets the flag back to false and grants `analytics_storage` again,
-without loading the script or calling `config` twice.
+keeps the cookies. The next start sets the flag back to false, grants `analytics_storage` again,
+and sends `gtag('event', 'page_view')` for the page it happens on, as `TikTokPixel` and `MetaPixel`
+do. It does not load the script or call `config` twice. A StrictMode re-run or a remount in the same
+task keeps the flag off and sends no second page view.
 
 A `window.dataLayer` already on the page, such as from Tag Manager, is kept, and its commands are
 added after the page's own. A `window.gtag` already there is kept too. A `window.dataLayer` that is

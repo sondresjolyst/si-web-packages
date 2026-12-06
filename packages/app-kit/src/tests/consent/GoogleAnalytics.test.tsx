@@ -31,6 +31,7 @@ const layer = () => gaWindow().dataLayer as IArguments[] | undefined;
 const calls = (): unknown[][] => [...(layer() ?? [])].map(entry => Array.from(entry));
 const configs = () => calls().filter(c => c[0] === "config");
 const events = () => calls().filter(c => c[0] === "event");
+const pageViews = () => events().filter(c => c[1] === "page_view");
 const consentCalls = () => calls().filter(c => c[0] === "consent").map(c => [c[1], (c[2] as { analytics_storage?: string }).analytics_storage]);
 const disabled = (id = ID) => gaWindow()[`ga-disable-${id}`];
 const COOKIES = ["_ga", "_ga_ABC123DEF4", "_gax", "own"];
@@ -202,12 +203,19 @@ describe("GoogleAnalytics", () => {
     expect(scripts()).toHaveLength(0);
   });
 
-  it("resumes on a new accept without a second script or config", () => {
+  it("resumes on a new accept with one page view, without a second script or config", () => {
     setConsent({ marketing: true });
     render(<App />);
     act(() => setConsent({ marketing: false }));
     expect(disabled()).toBe(true);
+    expect(pageViews()).toHaveLength(0);
     act(() => setConsent({ marketing: true }));
+
+    expect(calls().slice(-2)).toEqual([
+      ["consent", "update", { analytics_storage: "granted" }],
+      ["event", "page_view"],
+    ]);
+    expect(pageViews()).toHaveLength(1);
 
     expect(disabled()).toBe(false);
     expect(scripts()).toHaveLength(1);
@@ -259,6 +267,11 @@ describe("GoogleAnalytics", () => {
     await act(async () => {});
     expect(disabled()).toBe(false);
     expect(configs()).toHaveLength(1);
+    expect(pageViews()).toHaveLength(0);
+    expect(consentCalls()).toEqual([
+      ["default", "denied"],
+      ["update", "granted"],
+    ]);
     expect(trackGoogleAnalytics("sign_up")).toBe(true);
     unmount();
     expect(trackGoogleAnalytics("sign_up")).toBe(false);
@@ -278,12 +291,42 @@ describe("GoogleAnalytics", () => {
     ]);
     expect(trackGoogleAnalytics("sign_up")).toBe(false);
 
+    expect(pageViews()).toHaveLength(0);
+
     render(<GoogleAnalytics measurementId={ID} />);
     expect(disabled()).toBe(false);
-    expect(calls().at(-1)).toEqual(["consent", "update", { analytics_storage: "granted" }]);
+    expect(calls().slice(-2)).toEqual([
+      ["consent", "update", { analytics_storage: "granted" }],
+      ["event", "page_view"],
+    ]);
+    expect(pageViews()).toHaveLength(1);
     expect(configs()).toHaveLength(1);
     expect(scripts()).toHaveLength(1);
     expect(trackGoogleAnalytics("sign_up")).toBe(true);
+  });
+
+  it("sends no second page view for a remount in the same task, and keeps the flag off", async () => {
+    setConsent({ marketing: true });
+    const first = render(<GoogleAnalytics measurementId={ID} />);
+    first.unmount();
+    render(<GoogleAnalytics measurementId={ID} />);
+    await act(async () => {});
+    expect(disabled()).toBe(false);
+    expect(pageViews()).toHaveLength(0);
+    expect(configs()).toHaveLength(1);
+    expect(consentCalls()).toEqual([
+      ["default", "denied"],
+      ["update", "granted"],
+    ]);
+    expect(trackGoogleAnalytics("sign_up")).toBe(true);
+  });
+
+  it("sends no page view for a second mount while the first still runs it", () => {
+    setConsent({ marketing: true });
+    render(<GoogleAnalytics measurementId={ID} />);
+    render(<GoogleAnalytics measurementId={ID} />);
+    expect(pageViews()).toHaveLength(0);
+    expect(configs()).toHaveLength(1);
   });
 
   it("stops on a withdrawal with nothing mounted, and resumes only on a new start", async () => {
@@ -303,9 +346,15 @@ describe("GoogleAnalytics", () => {
     expect(disabled()).toBe(true);
     expect(calls().at(-1)).toEqual(["consent", "update", { analytics_storage: "denied" }]);
 
+    expect(pageViews()).toHaveLength(0);
+
     render(<GoogleAnalytics measurementId={ID} />);
     expect(disabled()).toBe(false);
-    expect(calls().at(-1)).toEqual(["consent", "update", { analytics_storage: "granted" }]);
+    expect(calls().slice(-2)).toEqual([
+      ["consent", "update", { analytics_storage: "granted" }],
+      ["event", "page_view"],
+    ]);
+    expect(pageViews()).toHaveLength(1);
   });
 
   it("stops when the choice expires with nothing mounted and is rechecked", async () => {

@@ -21,7 +21,7 @@ export interface GoogleAnalyticsProps {
  * it starts. Enhanced measurement counts later client navigations. Before consent, nothing from Google
  * is loaded. On withdrawal it turns on Google's disable flag, denies analytics_storage, and removes
  * the `_ga` cookies. When the last GoogleAnalytics goes away, it turns on the disable flag and keeps
- * the cookies. It renders nothing.
+ * the cookies. A later start turns the flag off and sends a page view for its page. It renders nothing.
  */
 export function GoogleAnalytics({ measurementId, noticeVersion, maxAgeDays }: GoogleAnalyticsProps) {
   const consent = useConsent({ noticeVersion, maxAgeDays });
