@@ -118,7 +118,7 @@ The components use Tailwind CSS 4. Import the package's stylesheet after Tailwin
 | [`@sjolystinnovation/app-kit/seo`](#sjolystinnovationapp-kitseo) | Canonical URLs, metadata, sitemaps, `robots.txt`, and structured data. |
 | [`@sjolystinnovation/app-kit/seo/og`](#sjolystinnovationapp-kitseoog) | The default Open Graph share image. |
 | [`@sjolystinnovation/app-kit/payments`](#sjolystinnovationapp-kitpayments) | The page a user returns to from a payment provider, and the kroner and øre helpers. |
-| [`@sjolystinnovation/app-kit/consent`](#sjolystinnovationapp-kitconsent) | The consent banner, the consent store, and the Meta Pixel and TikTok Pixel loaded only after consent. |
+| [`@sjolystinnovation/app-kit/consent`](#sjolystinnovationapp-kitconsent) | The consent banner, the consent store, and the Meta Pixel, TikTok Pixel and Google Analytics loaded only after consent. |
 | [`@sjolystinnovation/app-kit/locales/nb`](#sjolystinnovationapp-kitlocalesnb) | Norwegian (bokmål) text for every component that takes `strings`. Imports no peer dependency. |
 | [`@sjolystinnovation/app-kit/testing`](#sjolystinnovationapp-kittesting) | vitest doubles for next-auth, next/navigation, and sonner. |
 | [`@sjolystinnovation/app-kit/styles.css`](#theming) | The theme variables and styles the components use. |
@@ -1901,7 +1901,7 @@ kroner(5950); // "59,50"
 
 ## `@sjolystinnovation/app-kit/consent`
 
-Consent to marketing tools, and the Meta Pixel and TikTok Pixel loaded only after it. The entry point needs no
+Consent to marketing tools, and the Meta Pixel, TikTok Pixel and Google Analytics loaded only after it. The entry point needs no
 optional peer, only Next and React.
 
 The legal ground is the Norwegian Electronic Communications Act (ekomloven) § 3-15 and the EDPB
@@ -1910,7 +1910,8 @@ device before they consent. So `MetaPixel` injects nothing from Meta, not even `
 until the visitor has pressed Accept. Rejecting is one press, as easy as accepting, and the footer
 link makes withdrawing as easy too. The noscript image of Meta's base code is left out, since it
 loads without consent, and Advanced Matching stays off. `TikTokPixel` likewise loads nothing from
-TikTok, not even `events.js`, until the visitor has pressed Accept.
+TikTok, not even `events.js`, until the visitor has pressed Accept, and `GoogleAnalytics` loads
+nothing from Google, not even `gtag/js`.
 
 ```tsx
 // src/app/[locale]/layout.tsx
@@ -2212,9 +2213,81 @@ defineAppConfig({
 });
 ```
 
-The app's cookie and privacy pages still have to describe each pixel, the cookies it sets, and how
-to withdraw. The banner and the loaders only make sure that nothing reaches Meta or TikTok before
-consent.
+### `GoogleAnalytics` and `trackGoogleAnalytics`
+
+`GoogleAnalytics` takes `measurementId`, a GA4 measurement ID such as `G-ABC123DEF4`, and renders
+nothing for anything else. `isValidGoogleAnalyticsId(id)` is the check, `G-` and then 4 to 20
+capital letters and digits. It takes the same `noticeVersion` and `maxAgeDays` as the banner, and
+loads under the same marketing consent as the pixels. It follows the same rules as `TikTokPixel`: it
+loads nothing before consent, counts StrictMode as one mount, keeps the first ID and rules for the
+page, and sends events only while a `GoogleAnalytics` runs it. Pass
+`enabled={isValidGoogleAnalyticsId(measurementId)}` to the banner, or add it to the pixel checks.
+
+It uses Google's
+[basic consent mode](https://developers.google.com/tag-platform/security/guides/consent?consentmode=basic).
+Nothing from Google loads before consent, not even `gtag/js`. Once marketing consent is true, it sets
+up `window.dataLayer` and `gtag` as Google's snippet does, then calls in this order:
+`gtag('consent', 'default', ...)` with `ad_storage`, `ad_user_data`, `ad_personalization` and
+`analytics_storage` all denied, `gtag('js', new Date())`, `gtag('consent', 'update', {
+analytics_storage: 'granted' })` and `gtag('config', measurementId)`. Then it adds
+`https://www.googletagmanager.com/gtag/js?id=<measurementId>`. Google asks for the consent default
+before any command that sends data, so it comes first. The ad signals stay denied, since this only
+measures. No Google Ads data is sent.
+
+`config` sends the page view of the page where it starts. GA4's enhanced measurement counts later
+client navigations from browser history events, so `GoogleAnalytics` sends no page view of its own
+on navigation. Keep "Page changes based on browser history events" on under Enhanced measurement
+in the GA4 web data stream. It is on by default. Without it, only the first page of each visit is
+counted. With it and a page view sent by hand as well, each navigation would count twice.
+
+A consent update to denied does not stop a loaded `gtag.js`. It goes on sending cookieless pings.
+So on withdrawal it sets Google's
+[opt-out flag](https://developers.google.com/tag-platform/security/guides/privacy#turn-off-analytics)
+`window['ga-disable-<measurementId>'] = true`, which makes the tag send nothing and set no cookie.
+It also calls `gtag('consent', 'update', { analytics_storage: 'denied' })` once, and removes the
+`_ga` cookie and each `_ga_` cookie on the host and its parent domains, even those left from an
+earlier visit. When the last `GoogleAnalytics` goes away while consent holds, it sets the flag and
+keeps the cookies. The next start sets the flag back to false and grants `analytics_storage` again,
+without loading the script or calling `config` twice.
+
+A `window.dataLayer` already on the page, such as from Tag Manager, is kept, and its commands are
+added after the page's own. A `window.gtag` already there is kept too. A `window.dataLayer` that is
+not an array keeps Google Analytics off, with a warning in development.
+
+`trackGoogleAnalytics(event, params?)` sends `gtag('event', event, params)` and returns true when it
+handed the event to `gtag`. It does nothing on the server, before Google Analytics has started,
+with no `GoogleAnalytics` mounted, and without consent.
+
+```ts
+import { trackGoogleAnalytics } from "@sjolystinnovation/app-kit/consent";
+
+trackGoogleAnalytics("purchase", {
+  transaction_id: orderReference,
+  value: 499,
+  currency: "NOK",
+  items: [{ item_id: slug, item_name: name, quantity: 1, price: 499 }],
+});
+```
+
+`GOOGLE_ANALYTICS_SCRIPT_SRC` is the script's URL. Google's
+[CSP guide](https://developers.google.com/tag-platform/security/guides/csp) lists these sources for
+Google Analytics without any Ads features. Its `script-src-elem` source goes in `scriptSrc`:
+
+```ts
+defineAppConfig({
+  apiUrl: process.env.NEXT_PUBLIC_API_URL,
+  dev: process.env.NODE_ENV !== "production",
+  scriptSrc: ["https://www.googletagmanager.com"],
+  imgSrc: ["https://www.googletagmanager.com", "https://*.google-analytics.com"],
+  connectSrc: ["https://www.googletagmanager.com", "https://*.google-analytics.com", "https://*.google.com"],
+});
+```
+
+A property linked to Google Ads needs the guide's longer list instead.
+
+The app's cookie and privacy pages still have to describe each pixel and Google Analytics, the
+cookies they set, and how to withdraw. The banner and the loaders only make sure that nothing
+reaches Meta, TikTok or Google before consent.
 
 ## `@sjolystinnovation/app-kit/locales/nb`
 
