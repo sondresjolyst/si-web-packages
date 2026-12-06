@@ -21,13 +21,27 @@ export interface LoginPageProps {
   formStrings?: TextOverrides<CredentialsFormStrings> | undefined;
   /** The classes that replace the page's outer spacing, such as when the page sits inside the app's own card. */
   className?: string | undefined;
+  /**
+   * A function that runs once after a successful sign-in, before the redirect, such as to send a
+   * sign-in event to analytics. It gets no user data. If it throws, the sign-in still goes ahead.
+   */
+  onSignedIn?: (() => void) | undefined;
 }
 
 /**
  * The sign-in page: a title, `CredentialsForm`, and links to reset the password and, when the app has
- * one, to sign up. A sign-in goes to `redirectTo` and refreshes the page's server data.
+ * one, to sign up. A sign-in calls `onSignedIn`, then goes to `redirectTo` and refreshes the page's
+ * server data.
  */
-export function LoginPage({ redirectTo, resetHref, registerHref, strings, formStrings, className = authPageClassName }: LoginPageProps) {
+export function LoginPage({
+  redirectTo,
+  resetHref,
+  registerHref,
+  strings,
+  formStrings,
+  className = authPageClassName,
+  onSignedIn,
+}: LoginPageProps) {
   const text = withDefaults(defaultLoginPageStrings, strings);
   const router = useRouter();
 
@@ -37,6 +51,11 @@ export function LoginPage({ redirectTo, resetHref, registerHref, strings, formSt
       <CredentialsForm
         strings={formStrings}
         onSignedIn={() => {
+          try {
+            onSignedIn?.();
+          } catch {
+            // A failing report, such as to analytics, does not stop the sign-in.
+          }
           router.push(redirectTo);
           router.refresh();
         }}
