@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.9.1...app-kit-v1.10.0) (2026-12-06)
+
+
+### Features
+
+* **consent:** add a Google Analytics loader ([#171](https://github.com/sondresjolyst/si-web-packages/issues/171)) ([37a1273](https://github.com/sondresjolyst/si-web-packages/commit/37a1273b1ccaa1062fa2deca0d43596dbd73b8b8))
+
 ## [1.9.1](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.9.0...app-kit-v1.9.1) (2026-12-05)
 
 
