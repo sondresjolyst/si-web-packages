@@ -25,6 +25,11 @@ interface GoogleAnalyticsState {
   enabled: boolean;
   /** Whether analytics_storage is denied now, so a repeated stop does not deny again. */
   stopped: boolean;
+  /**
+   * The page's URL when the last release turned the tag off, or undefined after a stop or while it
+   * runs. A start on the same URL sends no page view, since that page was already counted.
+   */
+  releasedHref?: string | undefined;
 }
 
 const states = new WeakMap<unknown[], GoogleAnalyticsState>();
@@ -74,10 +79,20 @@ function setDisabled(measurementId: string, disabled: boolean): void {
   (window as unknown as GoogleAnalyticsWindow)[`ga-disable-${measurementId}`] = disabled;
 }
 
+/** Checks whether a dataLayer entry is a gtag command that sends data, a `config` or an `event`. */
+function sendsData(entry: unknown): boolean {
+  const isCommand = Array.isArray(entry) || Object.prototype.toString.call(entry) === "[object Arguments]";
+  if (!isCommand) return false;
+  const first = (entry as ArrayLike<unknown>)[0];
+  return first === "config" || first === "event";
+}
+
 /**
  * Sets up the dataLayer and gtag as Google's snippet does. A dataLayer already on the page, such as
  * from Tag Manager, is kept, and so is a gtag already there. Returns undefined when
  * `window.dataLayer` is something other than an array, since the snippet would not work on it either.
+ * It also returns undefined when a dataLayer this module did not start already holds a `config` or an
+ * `event`. That command would run before the consent defaults, and Google says they then do not work.
  */
 function installLayer(w: GoogleAnalyticsWindow): unknown[] | undefined {
   if (w.dataLayer !== undefined && !pageLayer()) {
@@ -86,7 +101,17 @@ function installLayer(w: GoogleAnalyticsWindow): unknown[] | undefined {
     }
     return undefined;
   }
-  let layer = pageLayer();
+  const existing = pageLayer();
+  if (existing && !states.has(existing) && existing.some(sendsData)) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(
+        "GoogleAnalytics: window.dataLayer already holds a config or event command, which would run before " +
+          "the consent defaults, so Google Analytics does not start.",
+      );
+    }
+    return undefined;
+  }
+  let layer = existing;
   if (!layer) {
     layer = [];
     w.dataLayer = layer;
@@ -125,12 +150,12 @@ function onConsentChange(): void {
 
 /**
  * Loads Google Analytics and starts it for `measurementId`. Call it only once the visitor has
- * consented. The consent defaults deny everything before any other command, and only
+ * consented. The consent defaults deny everything before any command that sends data, and only
  * analytics_storage is granted. The ad signals stay denied, since this only measures. The first
- * start, and the first after a stop or the last release, sends a page view for the page it happens
- * on. Returns a function that lets go of this start,
- * such as when the mount goes away, or undefined when it already runs with another ID or other
- * rules. Once every start is let go, no event is sent.
+ * start sends a page view for the page it happens on. So does the first start after a stop, and the
+ * first after the last release when the URL has changed since. Returns a function that lets go of
+ * this start, such as when the mount goes away, or undefined when it already runs with another ID or
+ * other rules, or cannot start on the page's dataLayer. Once every start is let go, no event is sent.
  */
 export function startGoogleAnalytics(measurementId: string, options: ConsentOptions = {}): (() => void) | undefined {
   if (conflictsWithPage(measurementId, options)) return undefined;
@@ -164,10 +189,12 @@ export function startGoogleAnalytics(measurementId: string, options: ConsentOpti
   } else if (!state.enabled) {
     setDisabled(measurementId, false);
     state.gtag("consent", "update", { analytics_storage: "granted" });
-    // The tag sent nothing while it was off, so the page where it resumes is counted here. config
-    // runs once per page, so it is not run again.
-    state.gtag("event", "page_view");
+    // The tag sent nothing while it was off, so the page where it resumes is counted here. A release
+    // left the tag on until then, so the page it released on was counted already, unless the URL has
+    // changed since. config runs once per page, so it is not run again.
+    if (state.releasedHref !== window.location.href) state.gtag("event", "page_view");
   }
+  state.releasedHref = undefined;
   state.enabled = true;
   state.stopped = false;
   state.holders++;
@@ -184,6 +211,7 @@ export function startGoogleAnalytics(measurementId: string, options: ConsentOpti
     queueMicrotask(() => {
       if (held.holders > 0 || !held.enabled) return;
       held.enabled = false;
+      held.releasedHref = window.location.href;
       setDisabled(held.measurementId, true);
     });
   };
@@ -218,6 +246,7 @@ export function stopGoogleAnalytics(): void {
   if (!state.stopped) state.gtag("consent", "update", { analytics_storage: "denied" });
   state.stopped = true;
   state.enabled = false;
+  state.releasedHref = undefined;
   state.holders = 0;
   state.generation++;
 }

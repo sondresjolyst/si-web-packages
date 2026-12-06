@@ -37,6 +37,12 @@ const disabled = (id = ID) => gaWindow()[`ga-disable-${id}`];
 const COOKIES = ["_ga", "_ga_ABC123DEF4", "_gax", "own"];
 const GA_COOKIES = /(^|; )_ga(_ABC123DEF4)?=/;
 
+/** An arguments object, as Google's gtag pushes onto the dataLayer. */
+const argumentsOf = function () {
+  // eslint-disable-next-line prefer-rest-params
+  return arguments;
+} as (...args: unknown[]) => IArguments;
+
 const DEFAULTS = { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "denied" };
 
 function App({ measurementId = ID, noticeVersion, maxAgeDays }: { measurementId?: string | null | undefined; noticeVersion?: string; maxAgeDays?: number }) {
@@ -65,6 +71,7 @@ beforeEach(() => {
   for (const key of Object.keys(w)) if (key.startsWith("ga-disable-")) delete w[key];
   for (const script of document.querySelectorAll("script")) script.remove();
   navigation.pathname = "/";
+  window.history.replaceState(null, "", "/");
   for (const name of COOKIES) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
 });
 
@@ -277,7 +284,7 @@ describe("GoogleAnalytics", () => {
     expect(trackGoogleAnalytics("sign_up")).toBe(false);
   });
 
-  it("sets the disable flag and keeps the cookies once the last GoogleAnalytics goes away, and resumes on a new mount", async () => {
+  it("sets the disable flag and keeps the cookies once the last GoogleAnalytics goes away, and resumes on a later mount on the same URL with no page view", async () => {
     setConsent({ marketing: true });
     document.cookie = "_ga=GA1.1.123.456; path=/";
     const { unmount } = render(<GoogleAnalytics measurementId={ID} />);
@@ -295,14 +302,52 @@ describe("GoogleAnalytics", () => {
 
     render(<GoogleAnalytics measurementId={ID} />);
     expect(disabled()).toBe(false);
+    expect(calls().at(-1)).toEqual(["consent", "update", { analytics_storage: "granted" }]);
+    expect(pageViews()).toHaveLength(0);
+    expect(configs()).toHaveLength(1);
+    expect(scripts()).toHaveLength(1);
+    expect(trackGoogleAnalytics("sign_up")).toBe(true);
+  });
+
+  it("sends one page view for a later mount when the URL changed while it was released", async () => {
+    setConsent({ marketing: true });
+    const { unmount } = render(<GoogleAnalytics measurementId={ID} />);
+    unmount();
+    await act(async () => {});
+    expect(disabled()).toBe(true);
+    window.history.pushState(null, "", "/products?x=1");
+
+    render(<GoogleAnalytics measurementId={ID} />);
     expect(calls().slice(-2)).toEqual([
       ["consent", "update", { analytics_storage: "granted" }],
       ["event", "page_view"],
     ]);
     expect(pageViews()).toHaveLength(1);
-    expect(configs()).toHaveLength(1);
-    expect(scripts()).toHaveLength(1);
-    expect(trackGoogleAnalytics("sign_up")).toBe(true);
+  });
+
+  it("sends one page view for a start after a stop on the same URL", () => {
+    setConsent({ marketing: true });
+    const release = startGoogleAnalytics(ID)!;
+    stopGoogleAnalytics();
+    release();
+    const href = window.location.href;
+    startGoogleAnalytics(ID);
+    expect(window.location.href).toBe(href);
+    expect(calls().slice(-2)).toEqual([
+      ["consent", "update", { analytics_storage: "granted" }],
+      ["event", "page_view"],
+    ]);
+    expect(pageViews()).toHaveLength(1);
+  });
+
+  it("sends one page view after a release and then a stop, on the same URL", async () => {
+    setConsent({ marketing: true });
+    const release = startGoogleAnalytics(ID)!;
+    release();
+    await act(async () => {});
+    stopGoogleAnalytics();
+    startGoogleAnalytics(ID);
+    expect(pageViews()).toHaveLength(1);
   });
 
   it("sends no second page view for a remount in the same task, and keeps the flag off", async () => {
@@ -527,6 +572,35 @@ describe("an existing window.dataLayer", () => {
     expect(scripts()).toHaveLength(1);
     expect(trackGoogleAnalytics("sign_up")).toBe(true);
     expect(Array.from(existing.at(-1) as IArguments)).toEqual(["event", "sign_up"]);
+  });
+
+  it.each([
+    ["a config array", ["config", "G-OTHER1234"]],
+    ["an event array", ["event", "page_view"]],
+    ["a config arguments object", argumentsOf("config", "G-OTHER1234")],
+    ["an event arguments object", argumentsOf("event", "purchase", { value: 1 })],
+  ])("does not start, with a warning in development, on a dataLayer that already holds %s", (_, entry) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const existing: unknown[] = [{ event: "gtm.js" }, entry];
+    gaWindow().dataLayer = existing;
+    setConsent({ marketing: true });
+    render(<GoogleAnalytics measurementId={ID} />);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain("config or event");
+    expect(existing).toHaveLength(2);
+    expect(scripts()).toHaveLength(0);
+    expect(disabled()).toBeUndefined();
+    expect(gaWindow().gtag).toBeUndefined();
+    expect(trackGoogleAnalytics("sign_up")).toBe(false);
+  });
+
+  it("starts on a dataLayer that holds other commands, such as js, set or consent", () => {
+    const existing: unknown[] = [argumentsOf("js", new Date()), argumentsOf("set", { a: 1 }), ["consent", "default", {}], { event: "gtm.js" }];
+    gaWindow().dataLayer = existing;
+    setConsent({ marketing: true });
+    render(<GoogleAnalytics measurementId={ID} />);
+    expect(scripts()).toHaveLength(1);
+    expect(existing).toHaveLength(8);
   });
 
   it("does not add the script again when the page already has it", () => {

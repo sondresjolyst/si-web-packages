@@ -2150,8 +2150,8 @@ defineAppConfig({
 anything else. It takes the same `noticeVersion` and `maxAgeDays` as the banner, and follows the
 same rules as `MetaPixel`: it loads nothing before consent, counts StrictMode as one mount, keeps
 the first ID and rules for the page, and sends events only while a `TikTokPixel` runs the pixel.
-Pass `enabled={isValidPixelId(metaId) || isValidTikTokPixelId(tiktokId)}` to the banner when the
-app uses either.
+Pass `enabled={isValidPixelId(metaId) || isValidTikTokPixelId(tiktokId) || isValidGoogleAnalyticsId(measurementId)}`
+to the banner, so it asks whenever the app uses any of them.
 
 It uses TikTok's
 [consent mode](https://business-api.tiktok.com/portal/docs/pixel-cookie-consent-mode/v1.3). Once
@@ -2221,7 +2221,8 @@ capital letters and digits. It takes the same `noticeVersion` and `maxAgeDays` a
 loads under the same marketing consent as the pixels. It follows the same rules as `TikTokPixel`: it
 loads nothing before consent, counts StrictMode as one mount, keeps the first ID and rules for the
 page, and sends events only while a `GoogleAnalytics` runs it. Pass
-`enabled={isValidGoogleAnalyticsId(measurementId)}` to the banner, or add it to the pixel checks.
+`enabled={isValidPixelId(metaId) || isValidTikTokPixelId(tiktokId) || isValidGoogleAnalyticsId(measurementId)}`
+to the banner, the same check as for `TikTokPixel`.
 
 It uses Google's
 [basic consent mode](https://developers.google.com/tag-platform/security/guides/consent?consentmode=basic).
@@ -2240,21 +2241,26 @@ on navigation. Keep "Page changes based on browser history events" on under Enha
 in the GA4 web data stream. It is on by default. Without it, only the first page of each visit is
 counted. With it and a page view sent by hand as well, each navigation would count twice.
 
-A consent update to denied does not stop a loaded `gtag.js`. It goes on sending cookieless pings.
-So on withdrawal it sets Google's
+A consent update to denied does not stop a loaded `gtag.js`. Google's
+[consent mode overview](https://developers.google.com/tag-platform/security/concepts/consent-mode)
+says that when storage is denied, tags store no cookies and instead send "measurements without
+cookies" to Google. So on withdrawal it sets Google's
 [opt-out flag](https://developers.google.com/tag-platform/security/guides/privacy#turn-off-analytics)
 `window['ga-disable-<measurementId>'] = true`, which makes the tag send nothing and set no cookie.
 It also calls `gtag('consent', 'update', { analytics_storage: 'denied' })` once, and removes the
 `_ga` cookie and each `_ga_` cookie on the host and its parent domains, even those left from an
 earlier visit. When the last `GoogleAnalytics` goes away while consent holds, it sets the flag and
-keeps the cookies. The next start sets the flag back to false, grants `analytics_storage` again,
-and sends `gtag('event', 'page_view')` for the page it happens on, as `TikTokPixel` and `MetaPixel`
-do. It does not load the script or call `config` twice. A StrictMode re-run or a remount in the same
-task keeps the flag off and sends no second page view.
+keeps the cookies. The next start sets the flag back to false and grants `analytics_storage` again.
+It does not load the script or call `config` twice. After a stop it also sends
+`gtag('event', 'page_view')` for the page it happens on, as `TikTokPixel` and `MetaPixel` do. After
+the last release it sends that page view only when the URL has changed since the release, since the
+tag counted the page it released on and counted nothing while the flag was on. A StrictMode re-run
+or a remount in the same task keeps the flag off and sends no second page view.
 
 A `window.dataLayer` already on the page, such as from Tag Manager, is kept, and its commands are
 added after the page's own. A `window.gtag` already there is kept too. A `window.dataLayer` that is
-not an array keeps Google Analytics off, with a warning in development.
+not an array keeps Google Analytics off, with a warning in development. So does one that already
+holds a `config` or an `event` command, since that command would run before the consent defaults.
 
 `trackGoogleAnalytics(event, params?)` sends `gtag('event', event, params)` and returns true when it
 handed the event to `gtag`. It does nothing on the server, before Google Analytics has started,
