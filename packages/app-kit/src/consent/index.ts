@@ -16,6 +16,9 @@ export {
   setConsent,
 } from "./consentStore";
 export type { ConsentChoice, ConsentOptions, ConsentRecord, ConsentState } from "./consentStore";
+export { GOOGLE_ANALYTICS_SCRIPT_SRC, isValidGoogleAnalyticsId, trackGoogleAnalytics } from "./gtag";
+export { GoogleAnalytics } from "./GoogleAnalytics";
+export type { GoogleAnalyticsProps } from "./GoogleAnalytics";
 export { isValidPixelId, META_PIXEL_SCRIPT_SRC, trackPixel } from "./pixel";
 export type { TrackPixelOptions } from "./pixel";
 export { MetaPixel } from "./MetaPixel";

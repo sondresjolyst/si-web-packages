@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { getConsent, trackPixel } from "../../consent";
+import { getConsent, trackGoogleAnalytics, trackPixel } from "../../consent";
 
 describe("consent on the server", () => {
   it("never consents and never reads storage", () => {
@@ -10,5 +10,6 @@ describe("consent on the server", () => {
 
   it("tracks nothing", () => {
     expect(trackPixel("PageView")).toBe(false);
+    expect(trackGoogleAnalytics("purchase", { value: 1 })).toBe(false);
   });
 });
