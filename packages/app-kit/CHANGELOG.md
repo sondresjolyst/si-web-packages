@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.10.0...app-kit-v1.11.0) (2026-12-06)
+
+
+### Features
+
+* **auth:** let LoginPage report a successful sign-in ([#173](https://github.com/sondresjolyst/si-web-packages/issues/173)) ([33a43f2](https://github.com/sondresjolyst/si-web-packages/commit/33a43f29b1e24bacd7b412e488d472204f8bdc2f))
+
 ## [1.10.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.9.1...app-kit-v1.10.0) (2026-12-06)
 
 
