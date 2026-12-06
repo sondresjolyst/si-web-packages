@@ -48,6 +48,86 @@ describe("LoginPage", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  describe("onSignedIn", () => {
+    const CSRF_REFUSAL = { error: null, ok: true, status: 200, url: "http://localhost:3000/api/auth/signin?csrf=true" };
+
+    it("runs once after a successful sign-in, with no arguments, before the redirect", async () => {
+      const order: string[] = [];
+      const onSignedIn = vi.fn(() => order.push("onSignedIn"));
+      push.mockImplementation(() => order.push("push"));
+      render(<LoginPage redirectTo="/admin" resetHref="/r" onSignedIn={onSignedIn} />);
+      await signInAs();
+
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/admin"));
+      expect(onSignedIn).toHaveBeenCalledOnce();
+      expect(onSignedIn).toHaveBeenCalledWith();
+      expect(order).toEqual(["onSignedIn", "push"]);
+    });
+
+    it("runs once when the retry after a CSRF refusal succeeds", async () => {
+      signIn.mockResolvedValueOnce(CSRF_REFUSAL).mockResolvedValueOnce({ error: null, ok: true, status: 200, url: "http://localhost:3000/login" });
+      const onSignedIn = vi.fn();
+      render(<LoginPage redirectTo="/admin" resetHref="/r" onSignedIn={onSignedIn} />);
+      await signInAs();
+
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/admin"));
+      expect(signIn).toHaveBeenCalledTimes(2);
+      expect(onSignedIn).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ["a CSRF refusal that the retry gets again", CSRF_REFUSAL, "Something went wrong"],
+      ["wrong credentials", { error: "CredentialsSignin", ok: false, status: 401, url: null }, "Invalid email or password."],
+      ["a locked login", { error: "LockedOut", ok: false, status: 401, url: null }, "Too many failed attempts"],
+      ["a result that is not ok", { error: null, ok: false, status: 500, url: null }, "Something went wrong"],
+    ])("does not run for %s", async (_, result, alert) => {
+      signIn.mockResolvedValue(result);
+      const onSignedIn = vi.fn();
+      render(<LoginPage redirectTo="/admin" resetHref="/r" onSignedIn={onSignedIn} />);
+      await signInAs();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(alert);
+      expect(onSignedIn).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it("does not run when signIn throws", async () => {
+      signIn.mockRejectedValue(new Error("network"));
+      const onSignedIn = vi.fn();
+      render(<LoginPage redirectTo="/admin" resetHref="/r" onSignedIn={onSignedIn} />);
+      await signInAs();
+
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(onSignedIn).not.toHaveBeenCalled();
+    });
+
+    it("runs once per successful sign-in, not on a failed attempt before it", async () => {
+      signIn.mockResolvedValueOnce({ error: "CredentialsSignin", ok: false, status: 401, url: null });
+      const onSignedIn = vi.fn();
+      render(<LoginPage redirectTo="/admin" resetHref="/r" onSignedIn={onSignedIn} />);
+      await signInAs();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Invalid email or password.");
+      expect(onSignedIn).not.toHaveBeenCalled();
+
+      await userEvent.type(screen.getByLabelText(/^Password/), "Password1");
+      await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/admin"));
+      expect(onSignedIn).toHaveBeenCalledOnce();
+    });
+
+    it("still redirects when it throws", async () => {
+      const onSignedIn = vi.fn(() => {
+        throw new Error("analytics down");
+      });
+      render(<LoginPage redirectTo="/admin" resetHref="/r" onSignedIn={onSignedIn} />);
+      await signInAs();
+
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/admin"));
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
+
   it("links to sign-up with its prompt when the app has one", () => {
     render(<LoginPage redirectTo="/" resetHref="/reset-password" registerHref="/register" />);
 

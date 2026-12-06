@@ -502,6 +502,7 @@ same `auth` theme variables as `ResetPasswordFlow`.
 | `strings` | `TextOverrides<LoginPageStrings>` | The page's text: `title`, `forgotPassword`, `registerPrompt`, and `register`. Set `registerPrompt` to `null` to leave it out. |
 | `formStrings` | `TextOverrides<CredentialsFormStrings>` | The form's text. |
 | `className` | `string` | Replaces the outer `max-w-md mx-auto px-4 py-16`. |
+| `onSignedIn` | `() => void` | Runs once after a successful sign-in, before the redirect. It gets no user data. Apps use it, for example, to send a sign-in event to analytics. It does not run for wrong credentials, a locked login, a stale CSRF token or any other failed result. If it throws, the sign-in still goes ahead. |
 
 ## `@sjolystinnovation/app-kit/api`
 
