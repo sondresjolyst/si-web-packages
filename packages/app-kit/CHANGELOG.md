@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.11.0...app-kit-v1.12.0) (2026-12-12)
+
+
+### Features
+
+* **app-kit:** add admin/legal entry point for the legal pages editor ([#176](https://github.com/sondresjolyst/si-web-packages/issues/176)) ([8d5a2e3](https://github.com/sondresjolyst/si-web-packages/commit/8d5a2e38485f50e1b1bf7d9d4a59103427f2e11e))
+
 ## [1.11.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.10.0...app-kit-v1.11.0) (2026-12-06)
 
 
