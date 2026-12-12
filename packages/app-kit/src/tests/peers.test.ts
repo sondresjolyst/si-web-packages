@@ -36,3 +36,13 @@ describe("./consent", () => {
     expect([...packagesImportedBy("consent/index.ts")].sort()).toEqual(["next", "react"]);
   });
 });
+
+describe("./admin/legal", () => {
+  it("imports neither axios nor next-auth, so a site with only the legal pages editor needs neither", () => {
+    expect(pkg.exports["./admin/legal"]).toBe("./src/admin/legal.ts");
+    const packages = packagesImportedBy("admin/legal.ts");
+
+    expect(packages).not.toContain("axios");
+    expect(packages).not.toContain("next-auth");
+  });
+});

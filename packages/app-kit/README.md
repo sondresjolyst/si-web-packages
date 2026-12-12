@@ -110,6 +110,7 @@ The components use Tailwind CSS 4. Import the package's stylesheet after Tailwin
 | [`@sjolystinnovation/app-kit/validation`](#sjolystinnovationapp-kitvalidation) | The password schema, zod field errors, and the Norwegian mobile number check. |
 | [`@sjolystinnovation/app-kit/ui`](#sjolystinnovationapp-kitui) | Form controls, alerts, a confirm dialog, content images, error pages, and the password reset flow. |
 | [`@sjolystinnovation/app-kit/admin`](#sjolystinnovationapp-kitadmin) | The admin frame, company settings, users, legal pages editor, stats chart, and email stats panel. |
+| [`@sjolystinnovation/app-kit/admin/legal`](#legalpageseditor-and-localetabs) | `LegalPagesEditor` and its strings. Needs neither axios nor next-auth. |
 | [`@sjolystinnovation/app-kit/branding`](#sjolystinnovationapp-kitbranding) | The uploaded logo and favicon: provider, hook, and admin form. |
 | [`@sjolystinnovation/app-kit/branding/server`](#sjolystinnovationapp-kitbrandingserver) | The `app/icon.ts` response for the uploaded favicon. Server only. |
 | [`@sjolystinnovation/app-kit/markdown`](#sjolystinnovationapp-kitmarkdown) | Sanitized Markdown rendering. |
@@ -1339,6 +1340,10 @@ The versions need SjolystInnovation.AppKit.SiteSettings with legal page history.
   strings={{ save: "Lagre", validation: { required: "Fyll ut feltet.", tooLong: "Maks {max} tegn." } }}
 />
 ```
+
+An app that only needs this editor imports it from `@sjolystinnovation/app-kit/admin/legal`. That entry
+point exports `LegalPagesEditor`, `defaultLegalPageKeyLabels`, `defaultLegalPagesEditorStrings`, and
+their types. It imports neither axios nor next-auth, so the app does not need to install them.
 
 | Prop | Type | Description |
 | --- | --- | --- |
