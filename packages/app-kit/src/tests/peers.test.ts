@@ -36,3 +36,12 @@ describe("./consent", () => {
     expect([...packagesImportedBy("consent/index.ts")].sort()).toEqual(["next", "react"]);
   });
 });
+
+describe("./admin/legal", () => {
+  it("imports neither axios nor next-auth", () => {
+    const packages = packagesImportedBy("admin/legal.ts");
+
+    expect(packages).not.toContain("axios");
+    expect(packages).not.toContain("next-auth");
+  });
+});
