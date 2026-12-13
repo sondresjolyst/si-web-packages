@@ -17,6 +17,7 @@ const saved: SiteSettings = {
   postalCode: "4355",
   addressLocality: "Kvernaland",
   addressRegion: "",
+  addressCountry: "Norway",
   publicEmail: "post@example.no",
   publicPhone: "+47 400 00 000",
 };
@@ -76,6 +77,52 @@ describe("CompanySettingsForm", () => {
     expect(service.update).toHaveBeenCalledWith({ ...saved, companyName: " NS Tuning AS ", vatRegistered: false, addressRegion: "Rogaland" });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Settings saved"));
     expect(screen.getByLabelText(/^Company name/)).toHaveValue("NS Tuning AS");
+  });
+
+  it("shows the country from the API and saves it", async () => {
+    render(<CompanySettingsForm service={service} />);
+    const country = await screen.findByLabelText(/^Country/);
+    expect(country).toHaveValue("Norway");
+
+    await userEvent.clear(country);
+    await userEvent.type(country, "Sweden");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(service.update).toHaveBeenCalledWith({ ...saved, addressCountry: "Sweden" });
+  });
+
+  it("treats an answer without the country as empty and still saves it as a string", async () => {
+    const older: SiteSettings = { ...saved };
+    delete older.addressCountry;
+    service.get.mockResolvedValue(older);
+    service.update.mockResolvedValue(older);
+    render(<CompanySettingsForm service={service} />);
+    expect(await screen.findByLabelText(/^Country/)).toHaveValue("");
+
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(service.update).toHaveBeenCalledWith({ ...older, addressCountry: "" });
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(screen.getByLabelText(/^Country/)).toHaveValue("");
+  });
+
+  it("shows the country's validation error under it", async () => {
+    service.update.mockRejectedValueOnce(
+      await validationError({ AddressCountry: ["Too long."] }, { codes: { AddressCountry: ["tooLong"] }, limits: { AddressCountry: 100 } }),
+    );
+    render(<CompanySettingsForm service={service} />);
+    await screen.findByLabelText(/^Country/);
+
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.getByLabelText(/^Country/)).toHaveAccessibleDescription("At most 100 characters."));
+  });
+
+  it("shows the default country label and hint when the app's strings lack them", async () => {
+    render(<CompanySettingsForm service={service} strings={{ companyName: "Firmanavn", addressHint: "Fylke er valgfritt." }} />);
+
+    expect(await screen.findByLabelText(/^Country/)).toBeInTheDocument();
+    expect(screen.getByText("The country is optional. It is printed last in the address.")).toBeInTheDocument();
   });
 
   it("lets the public phone stay blank, while the other contact fields are required", async () => {

@@ -27,6 +27,9 @@ export interface CompanySettingsFormProps {
   children?: ReactNode;
 }
 
+// An API that has not added the country yet leaves it out, which counts as empty.
+const withCountry = (s: SiteSettings): SiteSettings => ({ ...s, addressCountry: s.addressCountry ?? "" });
+
 const EMPTY: SiteSettings = {
   contactRecipientEmail: "",
   companyName: "",
@@ -37,6 +40,7 @@ const EMPTY: SiteSettings = {
   postalCode: "",
   addressLocality: "",
   addressRegion: "",
+  addressCountry: "",
   publicEmail: "",
   publicPhone: "",
 };
@@ -47,7 +51,7 @@ const EMPTY: SiteSettings = {
  */
 export function CompanySettingsForm({ service, strings, children }: CompanySettingsFormProps) {
   const { validation: validationOverrides, ...textOverrides } = strings ?? {};
-  const text = withDefaults(defaultCompanySettingsFormStrings, textOverrides);
+  const text = withDefaults<typeof defaultCompanySettingsFormStrings>(defaultCompanySettingsFormStrings, textOverrides);
   const validation = withDefaults(defaultCompanySettingsFormStrings.validation, validationOverrides);
   const [settings, setSettings] = useState<SiteSettings>(EMPTY);
   const [loading, setLoading] = useState(true);
@@ -64,7 +68,7 @@ export function CompanySettingsForm({ service, strings, children }: CompanySetti
   useEffect(() => {
     serviceRef.current
       .get()
-      .then(setSettings)
+      .then(s => setSettings(withCountry(s)))
       .catch(() => {
         // No form without the saved settings, since saving a blank one would erase them.
         setFailed(true);
@@ -80,7 +84,7 @@ export function CompanySettingsForm({ service, strings, children }: CompanySetti
     e.preventDefault();
     setSaving(true);
     try {
-      setSettings(await serviceRef.current.update(settings));
+      setSettings(withCountry(await serviceRef.current.update(settings)));
       setFieldErrors({});
       toast.success(text.saved);
     } catch (err) {
@@ -125,6 +129,8 @@ export function CompanySettingsForm({ service, strings, children }: CompanySetti
         </div>
         <TextInput label={text.addressRegion} name="addressRegion" error={errorFor("addressRegion")} value={settings.addressRegion} onChange={e => patch({ addressRegion: e.target.value })} />
         <p className="text-xs text-gray-500">{text.addressHint}</p>
+        <TextInput label={text.addressCountry} name="addressCountry" error={errorFor("addressCountry")} value={settings.addressCountry ?? ""} onChange={e => patch({ addressCountry: e.target.value })} />
+        <p className="text-xs text-gray-500">{text.addressCountryHint}</p>
         <TextInput label={text.publicEmail} name="publicEmail" error={errorFor("publicEmail")} type="email" value={settings.publicEmail} onChange={e => patch({ publicEmail: e.target.value })} required />
         <TextInput label={text.publicPhone} name="publicPhone" error={errorFor("publicPhone")} value={settings.publicPhone} onChange={e => patch({ publicPhone: e.target.value })} />
 
