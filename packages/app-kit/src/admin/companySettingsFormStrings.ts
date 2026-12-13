@@ -30,6 +30,10 @@ export interface CompanySettingsFormStrings {
   addressLocality: string;
   addressRegion: string;
   addressHint: string;
+  /** The label of the country field. Defaults to English when left out. */
+  addressCountry?: string;
+  /** The hint under the country field. Defaults to English when left out. */
+  addressCountryHint?: string;
   publicEmail: string;
   publicPhone: string;
   loading: string;
@@ -42,7 +46,7 @@ export interface CompanySettingsFormStrings {
   validation: CompanySettingsValidationStrings;
 }
 
-export const defaultCompanySettingsFormStrings: CompanySettingsFormStrings = {
+export const defaultCompanySettingsFormStrings: CompanySettingsFormStrings & Required<Pick<CompanySettingsFormStrings, "addressCountry" | "addressCountryHint">> = {
   contactRecipient: "Contact enquiry recipient",
   contactRecipientHint: "Contact form enquiries are emailed to this address.",
   companyName: "Company name",
@@ -56,6 +60,8 @@ export const defaultCompanySettingsFormStrings: CompanySettingsFormStrings = {
   addressLocality: "Place",
   addressRegion: "County",
   addressHint: "The county is optional.",
+  addressCountry: "Country",
+  addressCountryHint: "The country is optional. It is printed last in the address.",
   publicEmail: "Public email",
   publicPhone: "Public phone",
   loading: "Loading…",

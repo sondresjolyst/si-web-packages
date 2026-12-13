@@ -1295,7 +1295,10 @@ The types of these objects are `CompanySettingsValidationStrings`, `LegalPagesVa
 
 The admin form for the business details that the public pages show, saved through
 `createSettingsService`. Its children show below the form once the settings have loaded, such as the
-`BrandingManager`. `strings` holds every label, hint, and message, English by default.
+`BrandingManager`. `strings` holds every label, hint, and message, English by default. The county and the country
+are both optional, each with its own hint. A `strings` object without `addressCountry` and
+`addressCountryHint` shows the English ones. An API that does not send `addressCountry` yet gives an
+empty field, and a save always sends it as a string.
 
 ```tsx
 <CompanySettingsForm

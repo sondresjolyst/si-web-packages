@@ -86,6 +86,8 @@ export interface SiteSettings {
   postalCode: string;
   addressLocality: string;
   addressRegion: string;
+  /** The country as it is printed. Optional, and missing from an API that has not added it yet. */
+  addressCountry?: string | undefined;
   publicEmail: string;
   publicPhone: string;
 }

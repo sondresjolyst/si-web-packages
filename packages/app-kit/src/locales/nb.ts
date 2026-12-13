@@ -141,6 +141,8 @@ export const nbCompanySettingsFormStrings: CompanySettingsFormStrings = {
   addressLocality: "Poststed",
   addressRegion: "Fylke",
   addressHint: "Postnummer og poststed holdes atskilt slik at søkemotorer kan lese adressen. Fylke er valgfritt.",
+  addressCountry: "Land",
+  addressCountryHint: "Land er valgfritt. Det skrives sist i adressen.",
   publicEmail: "E-post som vises på nettsiden",
   publicPhone: "Telefon som vises på nettsiden",
   loading: "Laster…",
