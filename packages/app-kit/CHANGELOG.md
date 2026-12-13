@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.12.0...app-kit-v1.13.0) (2026-12-13)
+
+
+### Features
+
+* **app-kit:** add country field to company settings form ([#181](https://github.com/sondresjolyst/si-web-packages/issues/181)) ([d0de96f](https://github.com/sondresjolyst/si-web-packages/commit/d0de96f59c01e040dc2b44e047766340ff63d71c))
+
 ## [1.12.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.11.0...app-kit-v1.12.0) (2026-12-12)
 
 
