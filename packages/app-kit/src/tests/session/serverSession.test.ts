@@ -42,13 +42,30 @@ describe("readServerSession", () => {
   it("reads next-auth's session endpoint without the cache", async () => {
     const fetch = answer({});
     await readServerSession();
-    expect(fetch).toHaveBeenCalledWith("/api/auth/session", { cache: "no-store" });
+    expect(fetch).toHaveBeenCalledWith("/api/auth/session", expect.objectContaining({ cache: "no-store" }));
   });
 
   it("reads the endpoint under another base path", async () => {
     const fetch = answer({});
     await readServerSession("/auth/");
-    expect(fetch).toHaveBeenCalledWith("/auth/session", { cache: "no-store" });
+    expect(fetch).toHaveBeenCalledWith("/auth/session", expect.anything());
+  });
+
+  it("gives up on a request that hangs, such as a socket left over from before a phone slept", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(globalThis, "fetch").mockImplementation(
+        (_input, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+          }),
+      );
+      const pending = readServerSession();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await pending).toBe("unknown");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shares one request between callers that ask at the same time", async () => {

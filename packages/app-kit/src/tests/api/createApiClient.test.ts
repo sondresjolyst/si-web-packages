@@ -66,7 +66,7 @@ describe("createApiClient on an unauthorized response", () => {
 
     await expect(client.get("/recipes")).rejects.toThrow();
 
-    expect(fetch).toHaveBeenCalledWith("/auth/session", { cache: "no-store" });
+    expect(fetch).toHaveBeenCalledWith("/auth/session", expect.anything());
     expect(getSessionPromptOpen()).toBe(true);
   });
 

@@ -12,9 +12,15 @@ export type ServerSessionState = "present" | "gone" | "unknown";
 // same failure do not each read the session.
 const inFlight = new Map<string, Promise<ServerSessionState>>();
 
+// A socket left over from before a phone slept can hang. The read gives up after this and answers
+// unknown, so the next check starts a fresh request.
+const READ_TIMEOUT_MS = 10_000;
+
 async function read(url: string): Promise<ServerSessionState> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), READ_TIMEOUT_MS);
   try {
-    const response = await fetch(url, { cache: "no-store" });
+    const response = await fetch(url, { cache: "no-store", signal: controller.signal });
     if (!response.ok) return "unknown";
     const body: unknown = await response.json();
     if (body === null) return "gone";
@@ -22,6 +28,8 @@ async function read(url: string): Promise<ServerSessionState> {
     return Object.keys(body).length === 0 ? "gone" : "present";
   } catch {
     return "unknown";
+  } finally {
+    clearTimeout(timer);
   }
 }
 
