@@ -331,10 +331,15 @@ The re-sign-in prompt is a flag outside React, so an axios interceptor can raise
 | `closeSessionPrompt()` | Hides the prompt. Call it when the component that shows the prompt unmounts, or the flag stays open and the gate never redirects. |
 | `getSessionPromptOpen()` | Whether the prompt is showing. |
 
-`sessionGone(basePath = "/api/auth")` asks next-auth's session endpoint whether the session is gone.
-Use it before opening the prompt when `getSession` returns null. `getSession` also returns null when
-its request fails, such as while a phone wakes and its network is not back yet. `sessionGone` is
-true only when the server answers with no session.
+`getSession` returns null when there is no session, and also when its request fails, such as while a
+phone wakes and its network is not back yet. Ask the server before treating null as a sign-out:
+
+| Function | Description |
+| --- | --- |
+| `readServerSession(basePath?)` | Reads next-auth's session endpoint. Resolves to `present`, `gone`, or `unknown` when there was no usable answer. Callers at the same time share one request. |
+| `sessionGone(basePath?)` | True only when the server answers with no session. Use it before opening the prompt on a null session. |
+
+`basePath` is next-auth's base path and defaults to `DEFAULT_AUTH_BASE_PATH`, `/api/auth`.
 
 Copies of the package installed side by side share the one flag, as long as their releases use the
 same prompt state format. A release that changes the format says so in its changelog. An app's own
@@ -378,6 +383,7 @@ once a session exists.
 | Prop | Type | Description |
 | --- | --- | --- |
 | `refetchInterval` | `number` | The seconds between reads. Defaults to 240. Keep it under five minutes, the time before expiry when a refresh falls due. |
+| `basePath` | `string` | next-auth's base path. Defaults to `/api/auth`. The gates use it to ask the server about the session. |
 
 ### `ProtectedGate`
 
@@ -390,8 +396,15 @@ A page that rendered on a healthy session stays rendered, so an open form keeps 
 - when the session gets a terminal error
 - while the session is read again
 - while the prompt recovers it
+- while it reads as signed out but the server has not confirmed it
 
-A session that turns signed out with no prompt open blanks the page. A page the user opens on a dead
+next-auth's provider reports signed out when its own session read fails, and then stops reading.
+So on a page that was usable, the gate asks the server first. It asks again every 15 seconds while
+the page is visible, when the tab becomes visible, and when the browser comes back online. If the
+server still has the session, the gate makes the provider read it again. If the server confirms the
+session is gone, the gate redirects.
+
+A session the server confirms signed out, with no prompt open, blanks the page. A page the user opens on a dead
 session does not render. `RoleGate` and `AdminShell` make the same decision, so none of them blanks
 a page that another one kept.
 
@@ -399,6 +412,14 @@ a page that another one kept.
 | --- | --- | --- |
 | `loginHref` | `string` | Where the redirect goes. An app with a locale in the path builds it for the current locale. |
 | `fallback` | `ReactNode` | What shows while the page may not render yet. Defaults to nothing. |
+
+### `useSessionGate`
+
+The decision `ProtectedGate` and `RoleGate` make, for a page that picks its own content by session.
+`mayRender` says whether a protected page may render. `recovering` is true while a page that was
+usable is kept, because the prompt is open or the server is being asked. A page that shows signed-out
+content on `status === "unauthenticated"` should also check `recovering`, or a failed session read
+swaps the page out.
 
 ### `RoleGate`
 
@@ -517,12 +538,13 @@ endpoints that the SjolystInnovation.AppKit .NET packages map.
 
 ### `createApiClient` and `createPublicClient`
 
-`createApiClient(baseURL)` returns an axios instance for the signed-in API, for code that runs in the
-browser. It reads the session through next-auth's `getSession`, which has no cookies to read on the
-server. An empty `baseURL` throws. Each request carries the session's access token. When the session
-has a terminal error, or the server confirms it is gone, a 401 opens the re-sign-in prompt. A session
-read that fails does not. It does not sign the user out, so
-the page keeps its state. The error still rejects as usual.
+`createApiClient(baseURL, options?)` returns an axios instance for the signed-in API, for code that
+runs in the browser. It reads the session through next-auth's `getSession`, which has no cookies to
+read on the server. An empty `baseURL` throws. Each request carries the session's access token. When
+the session has a terminal error, or the server confirms it is gone, a 401 opens the re-sign-in
+prompt. A session read that fails does not. It does not sign the user out, so the page keeps its
+state. The error still rejects as usual. `options.authBasePath` is next-auth's base path, for the
+check with the server. It defaults to `/api/auth`.
 
 `createPublicClient(baseURL)` is the same without the session, for the API's anonymous endpoints. An
 empty `baseURL` throws, and requests only go to `baseURL`.

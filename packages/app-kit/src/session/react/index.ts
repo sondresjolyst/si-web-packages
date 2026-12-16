@@ -7,6 +7,8 @@ export type { SessionExpiryGuardStrings } from "./sessionExpiryGuardStrings";
 export { AppSessionProvider } from "./AppSessionProvider";
 export type { AppSessionProviderProps } from "./AppSessionProvider";
 export { RoleGate } from "./RoleGate";
+export { useSessionGate } from "./useSessionGate";
+export type { SessionGate } from "./useSessionGate";
 export type { RoleGateProps } from "./RoleGate";
 export { CredentialsForm } from "./CredentialsForm";
 export type { CredentialsFormProps } from "./CredentialsForm";

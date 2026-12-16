@@ -5,6 +5,7 @@ export { errorText, fieldErrorText, fieldErrorTexts } from "./fieldErrorText";
 export { formatOrgNumber, mergeCompanyInfo } from "../company";
 export type { CompanyFallback, CompanyInfo } from "../company";
 export { createApiClient } from "./createApiClient";
+export type { ApiClientOptions } from "./createApiClient";
 export { formatApiError } from "./formatApiError";
 export type { StatusMessages } from "./formatApiError";
 export { request } from "./request";

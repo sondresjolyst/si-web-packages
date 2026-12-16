@@ -1,14 +1,21 @@
 import axios, { type AxiosInstance } from "axios";
 import { getSession } from "next-auth/react";
 import { isTerminalSessionError, openSessionPrompt } from "../session/expiry";
-import { sessionGone } from "../session/sessionGone";
+import { DEFAULT_AUTH_BASE_PATH, sessionGone } from "../session/serverSession";
+
+/** Options for `createApiClient`. */
+export interface ApiClientOptions {
+  /** next-auth's base path, for the check whether the session is gone. Defaults to `/api/auth`. */
+  authBasePath?: string | undefined;
+}
 
 /**
  * Creates an axios instance for the signed-in API, for browser code. Each request carries the
  * session's access token. A 401 on a dead session opens the re-sign-in prompt, so the page keeps
  * its state.
  */
-export function createApiClient(baseURL: string): AxiosInstance {
+export function createApiClient(baseURL: string, options: ApiClientOptions = {}): AxiosInstance {
+  const authBasePath = options.authBasePath ?? DEFAULT_AUTH_BASE_PATH;
   if (!baseURL) {
     throw new Error("createApiClient needs the API base URL, and baseURL is empty.");
   }
@@ -33,7 +40,7 @@ export function createApiClient(baseURL: string): AxiosInstance {
         // getSession answers null when the cookie is gone and when its own request failed. Only a
         // server that confirms no session opens the prompt, so a phone waking without network does not.
         const sessionError = (session as { error?: string } | null)?.error;
-        if (session ? isTerminalSessionError(sessionError) : await sessionGone()) {
+        if (session ? isTerminalSessionError(sessionError) : await sessionGone(authBasePath)) {
           openSessionPrompt();
         }
       }

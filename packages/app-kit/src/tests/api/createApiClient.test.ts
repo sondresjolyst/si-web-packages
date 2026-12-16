@@ -56,6 +56,20 @@ describe("createApiClient on an unauthorized response", () => {
     expect(getSessionPromptOpen()).toBe(true);
   });
 
+  it("asks next-auth under the base path it was given", async () => {
+    const client = createApiClient("https://api.invalid", { authBasePath: "/auth" });
+    client.defaults.adapter = async () => {
+      throw Object.assign(new Error("status 401"), { isAxiosError: true, response: { status: 401 } });
+    };
+    getSession.mockResolvedValue(null);
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+
+    await expect(client.get("/recipes")).rejects.toThrow();
+
+    expect(fetch).toHaveBeenCalledWith("/auth/session", { cache: "no-store" });
+    expect(getSessionPromptOpen()).toBe(true);
+  });
+
   it("stays quiet when the session cannot be read, such as while a phone wakes", async () => {
     getSession.mockResolvedValue(null);
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
