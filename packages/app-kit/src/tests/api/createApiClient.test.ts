@@ -32,6 +32,7 @@ describe("createApiClient on an unauthorized response", () => {
   afterEach(() => {
     axiosInstance.defaults.adapter = originalAdapter;
     closeSessionPrompt();
+    vi.restoreAllMocks();
   });
 
   it("asks for a new sign-in when the session cannot recover", async () => {
@@ -46,12 +47,23 @@ describe("createApiClient on an unauthorized response", () => {
 
   it("asks for a new sign-in when the session cookie is gone", async () => {
     getSession.mockResolvedValue(null);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     rejectWith(401);
 
     await expect(axiosInstance.get("/recipes")).rejects.toThrow();
 
     // The cookie is gone, so there is no error field, but the user still needs the prompt.
     expect(getSessionPromptOpen()).toBe(true);
+  });
+
+  it("stays quiet when the session cannot be read, such as while a phone wakes", async () => {
+    getSession.mockResolvedValue(null);
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+    rejectWith(401);
+
+    await expect(axiosInstance.get("/recipes")).rejects.toThrow();
+
+    expect(getSessionPromptOpen()).toBe(false);
   });
 
   it("stays quiet when a request races an expiring token on a recoverable session", async () => {

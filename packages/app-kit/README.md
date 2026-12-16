@@ -331,6 +331,11 @@ The re-sign-in prompt is a flag outside React, so an axios interceptor can raise
 | `closeSessionPrompt()` | Hides the prompt. Call it when the component that shows the prompt unmounts, or the flag stays open and the gate never redirects. |
 | `getSessionPromptOpen()` | Whether the prompt is showing. |
 
+`sessionGone(basePath = "/api/auth")` asks next-auth's session endpoint whether the session is gone.
+Use it before opening the prompt when `getSession` returns null. `getSession` also returns null when
+its request fails, such as while a phone wakes and its network is not back yet. `sessionGone` is
+true only when the server answers with no session.
+
 Copies of the package installed side by side share the one flag, as long as their releases use the
 same prompt state format. A release that changes the format says so in its changelog. An app's own
 copy of these functions does not share the flag, so import them from this package in the
@@ -515,7 +520,8 @@ endpoints that the SjolystInnovation.AppKit .NET packages map.
 `createApiClient(baseURL)` returns an axios instance for the signed-in API, for code that runs in the
 browser. It reads the session through next-auth's `getSession`, which has no cookies to read on the
 server. An empty `baseURL` throws. Each request carries the session's access token. When the session
-is gone or has a terminal error, a 401 opens the re-sign-in prompt. It does not sign the user out, so
+has a terminal error, or the server confirms it is gone, a 401 opens the re-sign-in prompt. A session
+read that fails does not. It does not sign the user out, so
 the page keeps its state. The error still rejects as usual.
 
 `createPublicClient(baseURL)` is the same without the session, for the API's anonymous endpoints. An

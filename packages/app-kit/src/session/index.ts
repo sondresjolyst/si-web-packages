@@ -7,3 +7,4 @@ export {
   openSessionPrompt,
 } from "./expiry";
 export type { SessionError } from "./expiry";
+export { sessionGone } from "./sessionGone";

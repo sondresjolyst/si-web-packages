@@ -1,6 +1,7 @@
 import axios, { type AxiosInstance } from "axios";
 import { getSession } from "next-auth/react";
 import { isTerminalSessionError, openSessionPrompt } from "../session/expiry";
+import { sessionGone } from "../session/sessionGone";
 
 /**
  * Creates an axios instance for the signed-in API, for browser code. Each request carries the
@@ -29,10 +30,10 @@ export function createApiClient(baseURL: string): AxiosInstance {
     async (error) => {
       if (axios.isAxiosError(error) && error.response?.status === 401) {
         const session = await getSession({ broadcast: false });
-        // No session also opens the prompt. The cookie is gone, or the session fetch failed. Either
-        // way there is no error field to read, and signing in again recovers both.
+        // getSession answers null when the cookie is gone and when its own request failed. Only a
+        // server that confirms no session opens the prompt, so a phone waking without network does not.
         const sessionError = (session as { error?: string } | null)?.error;
-        if (!session || isTerminalSessionError(sessionError)) {
+        if (session ? isTerminalSessionError(sessionError) : await sessionGone()) {
           openSessionPrompt();
         }
       }
