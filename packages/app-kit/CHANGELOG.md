@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.1](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.13.0...app-kit-v1.13.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **session:** treat a failed session read as unknown, not signed out ([#183](https://github.com/sondresjolyst/si-web-packages/issues/183)) ([bbea5d6](https://github.com/sondresjolyst/si-web-packages/commit/bbea5d665b55d1819d5505460d6c8ea226b2a52a))
+
 ## [1.13.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.12.0...app-kit-v1.13.0) (2026-12-13)
 
 
