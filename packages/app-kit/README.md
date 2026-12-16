@@ -389,7 +389,7 @@ once a session exists.
 
 Wraps the protected part of the app. It reads `useSession`, so it needs a `SessionProvider` above
 it. It sends a signed-out visitor, or a session dead on arrival, to `loginHref`. It never redirects
-while the re-sign-in prompt is open.
+while the re-sign-in prompt is open, and never on a signed-out status the server has not confirmed.
 
 A page that rendered on a healthy session stays rendered, so an open form keeps its values:
 
@@ -398,14 +398,15 @@ A page that rendered on a healthy session stays rendered, so an open form keeps 
 - while the prompt recovers it
 - while it reads as signed out but the server has not confirmed it
 
-next-auth's provider reports signed out when its own session read fails, and then stops reading.
-So on a page that was usable, the gate asks the server first. It asks again every 15 seconds while
-the page is visible, when the tab becomes visible, and when the browser comes back online. If the
-server still has the session, the gate makes the provider read it again. If the server confirms the
-session is gone, the gate redirects.
+next-auth's provider reports signed out when its own session read fails, such as while a phone wakes
+or when the app starts with no network, and then stops reading. So the gate asks the server first.
+It asks again every 15 seconds while the page is visible, when the tab becomes visible, and when the
+browser comes back online. If the server still has the session, the gate makes the provider read it
+again. If the server confirms the session is gone, the gate redirects. A page that never rendered
+shows `fallback` while it waits.
 
-A session the server confirms signed out, with no prompt open, blanks the page. A page the user opens on a dead
-session does not render. `RoleGate` and `AdminShell` make the same decision, so none of them blanks
+A session the server confirms signed out, with no prompt open, blanks the page. A page the user
+opens on a dead session does not render. `RoleGate` and `AdminShell` make the same decision, so none of them blanks
 a page that another one kept.
 
 | Prop | Type | Description |
@@ -416,9 +417,10 @@ a page that another one kept.
 ### `useSessionGate`
 
 The decision `ProtectedGate` and `RoleGate` make, for a page that picks its own content by session.
-`mayRender` says whether a protected page may render. `recovering` is true while a page that was
-usable is kept, because the prompt is open or the server is being asked. A page that shows signed-out
-content on `status === "unauthenticated"` should also check `recovering`, or a failed session read
+`mayRender` says whether a protected page may render. `checking` is true while a signed-out status
+waits for the server to confirm it. `recovering` is true while a page that was usable is kept,
+because the prompt is open or the server is being asked. A page that shows signed-out content on
+`status === "unauthenticated"` should wait while `checking` is true, or a failed session read
 swaps the page out.
 
 ### `RoleGate`
@@ -2392,10 +2394,18 @@ it("sends a user without the role away", () => {
   render(<AdminLayout><p>admin work</p></AdminLayout>);
   expect(navigation.router.replace).toHaveBeenCalledWith("/no");
 });
+
+it("sends a signed-out visitor to sign in", async () => {
+  setSession(null);
+  render(<AdminLayout><p>admin work</p></AdminLayout>);
+  await vi.waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/login"));
+});
 ```
 
 - `setSession(session | null | "loading")` and `makeSession({ roles, ...overrides })` set what
-  `useSession` returns. `auth.signIn`, `auth.signOut`, `auth.getSession`, and `auth.update` are the
+  `useSession` returns. They also answer next-auth's session endpoint on `fetch`, which the gates
+  ask before a redirect, so a signed-out visitor is redirected once that answer arrives. Wait for the
+  redirect with `vi.waitFor`. A test that mocks `fetch` itself answers that endpoint too. `auth.signIn`, `auth.signOut`, `auth.getSession`, and `auth.update` are the
   spies behind next-auth's calls.
 - `navigation.pathname`, `navigation.searchParams`, and `navigation.router` feed `usePathname`,
   `useSearchParams`, and `useRouter`.

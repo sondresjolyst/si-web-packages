@@ -30,8 +30,30 @@ export function makeSession({ roles = ["Admin"], ...overrides }: Partial<Session
   };
 }
 
+// The gates ask next-auth's session endpoint before they treat a signed-out status as real. This
+// answers that endpoint from `auth.state` and passes every other request to the fetch underneath. A
+// test that mocks fetch itself replaces it until its mocks are restored.
+const SESSION_ENDPOINT = /\/auth\/session(\?|$)/;
+const ANSWERS_SESSION = Symbol.for("@sjolystinnovation/app-kit/testing/session-endpoint");
+
+function answerSessionEndpoint(): void {
+  const current = globalThis.fetch as (typeof fetch & { [ANSWERS_SESSION]?: true }) | undefined;
+  if (current?.[ANSWERS_SESSION]) return;
+  const underneath = current;
+  const stub = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (SESSION_ENDPOINT.test(url)) {
+      return Promise.resolve(new Response(JSON.stringify(auth.state.data ?? {}), { status: 200 }));
+    }
+    if (!underneath) return Promise.reject(new TypeError("fetch is not available"));
+    return underneath(input, init);
+  };
+  globalThis.fetch = Object.assign(stub, { [ANSWERS_SESSION]: true as const }) as typeof fetch;
+}
+
 /** Signs in with `session`, signs out with null, or leaves the session loading. */
 export function setSession(session: Session | null | "loading"): void {
+  answerSessionEndpoint();
   auth.state =
     session === "loading"
       ? { data: null, status: "loading" }

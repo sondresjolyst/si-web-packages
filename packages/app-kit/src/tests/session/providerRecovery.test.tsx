@@ -103,4 +103,34 @@ describe("a phone waking with no network yet", () => {
 
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
   });
+
+  it("opens the page once the network returns when the app started without it", async () => {
+    let network = false;
+    answer = async () => {
+      if (!network) throw new TypeError("Failed to fetch");
+      return json(signedIn);
+    };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    render(
+      <AppSessionProvider>
+        <Status />
+        <ProtectedGate loginHref="/login" fallback={<p>waiting</p>}>
+          <p>garage</p>
+        </ProtectedGate>
+      </AppSessionProvider>,
+    );
+    await screen.findByText("status: unauthenticated");
+    await act(async () => {});
+    expect(screen.getByText("waiting")).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+
+    network = true;
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+    });
+
+    await screen.findByText("garage");
+    expect(replace).not.toHaveBeenCalled();
+  });
 });

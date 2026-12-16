@@ -59,12 +59,29 @@ describe("ProtectedGate", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("sends a signed-out visitor to the login page", () => {
+  it("sends a signed-out visitor to the login page once the server confirms it", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     sessionState = { data: null, status: "unauthenticated" };
     render(gate());
 
-    expect(replace).toHaveBeenCalledWith("/login");
+    expect(replace).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
     expect(screen.queryByText("admin work")).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it("keeps a signed-in user off the login page when the app starts with no network", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+    sessionState = { data: null, status: "unauthenticated" };
+    render(gate());
+
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    await act(async () => {});
+    expect(replace).not.toHaveBeenCalled();
+    // Nothing was earned on this page yet, so the fallback shows instead of the page.
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(screen.queryByText("admin work")).not.toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 
   it("renders the protected page for a healthy session", () => {
@@ -229,13 +246,17 @@ describe("ProtectedGate", () => {
       expect(fetch).toHaveBeenCalledTimes(2);
     });
 
-    it("does not ask the server about a visitor who was never signed in on this page", () => {
-      const fetch = vi.spyOn(globalThis, "fetch");
+    it("asks the server only once for a visitor who stays signed out across pages", async () => {
+      const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
       sessionState = { data: null, status: "unauthenticated" };
-      render(gate());
+      const view = render(gate());
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
 
-      expect(replace).toHaveBeenCalledWith("/login");
-      expect(fetch).not.toHaveBeenCalled();
+      pathname = "/admin/gear";
+      view.rerender(gate());
+
+      await act(async () => {});
+      expect(fetch).toHaveBeenCalledTimes(1);
     });
   });
 

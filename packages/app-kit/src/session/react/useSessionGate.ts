@@ -47,12 +47,14 @@ export function useSessionGate() {
   const wasUsable = usableAt === pathname;
 
   // next-auth reports a signed-out status when its session request fails, such as while a phone
-  // wakes. On a page that was usable, the server is asked before that counts as a sign-out.
+  // wakes or when the app starts with no network. The server is asked before that counts as a
+  // sign-out. The answer holds while the status stays signed out, so a signed-out visitor costs one
+  // read, not one per page.
   const basePath = useContext(AuthBasePathContext);
-  const dropped = status === "unauthenticated" && wasUsable;
+  const signedOut = status === "unauthenticated";
   const [confirmedGone, setConfirmedGone] = useState(false);
-  if (!dropped && confirmedGone) setConfirmedGone(false);
-  const checking = dropped && !confirmedGone;
+  if (!signedOut && confirmedGone) setConfirmedGone(false);
+  const checking = signedOut && !confirmedGone;
 
   useEffect(() => {
     if (!checking) return;
@@ -89,6 +91,8 @@ export function useSessionGate() {
     usable,
     wasUsable,
     recovering,
+    /** True while a signed-out status waits for the server to confirm it. Nothing should redirect then. */
+    checking,
     /**
      * Whether the page may render. Every gate on the way down uses this one answer. A layout that
      * decides it again can blank the page that the gate above it chose to keep.
