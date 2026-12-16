@@ -23,6 +23,12 @@ describe("AppSessionProvider", () => {
     expect(providerProps).toHaveBeenLastCalledWith(expect.objectContaining({ refetchInterval: 240 }));
   });
 
+  it("hands next-auth's base path to the provider", () => {
+    render(<AppSessionProvider basePath="/auth">{null}</AppSessionProvider>);
+
+    expect(providerProps).toHaveBeenLastCalledWith(expect.objectContaining({ basePath: "/auth" }));
+  });
+
   it("uses the interval it is given", () => {
     render(<AppSessionProvider refetchInterval={60}>{null}</AppSessionProvider>);
 

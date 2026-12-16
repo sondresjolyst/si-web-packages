@@ -16,6 +16,26 @@ vi.mock("../../toast", async () => (await import("../../testing")).toastMock());
 beforeEach(resetTestMocks);
 
 describe("testing helpers", () => {
+  it("answer next-auth's session endpoint from the session that is set", async () => {
+    setSession(makeSession());
+    expect(await (await fetch("/api/auth/session")).json()).toMatchObject({ user: { id: "1" } });
+
+    setSession(null);
+    expect(await (await fetch("/api/auth/session")).json()).toEqual({});
+  });
+
+  it("send a signed-out visitor through ProtectedGate to the login page", async () => {
+    const { ProtectedGate } = await import("../../session/react");
+    setSession(null);
+    render(
+      <ProtectedGate loginHref="/login">
+        <p>work</p>
+      </ProtectedGate>,
+    );
+
+    await vi.waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/login"));
+  });
+
   it("sign in, out and keep a session loading for useSession", () => {
     expect(useSession()).toMatchObject({ data: null, status: "unauthenticated" });
 

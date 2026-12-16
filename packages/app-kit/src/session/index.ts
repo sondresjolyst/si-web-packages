@@ -7,3 +7,5 @@ export {
   openSessionPrompt,
 } from "./expiry";
 export type { SessionError } from "./expiry";
+export { DEFAULT_AUTH_BASE_PATH, readServerSession, sessionGone } from "./serverSession";
+export type { ServerSessionState } from "./serverSession";

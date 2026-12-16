@@ -59,12 +59,29 @@ describe("ProtectedGate", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("sends a signed-out visitor to the login page", () => {
+  it("sends a signed-out visitor to the login page once the server confirms it", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     sessionState = { data: null, status: "unauthenticated" };
     render(gate());
 
-    expect(replace).toHaveBeenCalledWith("/login");
+    expect(replace).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
     expect(screen.queryByText("admin work")).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it("keeps a signed-in user off the login page when the app starts with no network", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+    sessionState = { data: null, status: "unauthenticated" };
+    render(gate());
+
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    await act(async () => {});
+    expect(replace).not.toHaveBeenCalled();
+    // Nothing was earned on this page yet, so the fallback shows instead of the page.
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
+    expect(screen.queryByText("admin work")).not.toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 
   it("renders the protected page for a healthy session", () => {
@@ -156,6 +173,91 @@ describe("ProtectedGate", () => {
 
     // Nothing was earned on this path, so there is no work to protect.
     expect(screen.queryByText("admin work")).not.toBeInTheDocument();
+  });
+
+  describe("when a usable session suddenly reads as signed out", () => {
+    // next-auth's provider stores null when its own session request fails, such as while a phone
+    // wakes. The gate asks the server before it treats that as a sign-out.
+    const dropSession = (view: ReturnType<typeof render>) => {
+      sessionState = { data: null, status: "unauthenticated" };
+      view.rerender(gate());
+    };
+    const signedIn = () => {
+      sessionState = { data: session(), status: "authenticated" };
+      return render(gate());
+    };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("keeps the page while the session cannot be read", async () => {
+      const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+      const view = signedIn();
+      dropSession(view);
+
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+      await act(async () => {});
+      expect(screen.getByText("admin work")).toBeInTheDocument();
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it("sends the user to the login page once the server confirms the session is gone", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+      const view = signedIn();
+      dropSession(view);
+
+      // Held until the server answers, so nothing redirects on the failed read alone.
+      expect(replace).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
+    });
+
+    it("asks the provider to read the session again when the server still has it", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(JSON.stringify({ user: { id: "1" } }), { status: 200 }),
+      );
+      const nudges: StorageEvent[] = [];
+      const listen = (event: StorageEvent) => nudges.push(event);
+      window.addEventListener("storage", listen);
+      try {
+        const view = signedIn();
+        dropSession(view);
+
+        await vi.waitFor(() => expect(nudges).toHaveLength(1));
+        expect(nudges[0]!.key).toBe("nextauth.message");
+        expect(JSON.parse(nudges[0]!.newValue ?? "{}")).toMatchObject({ event: "session", data: { trigger: "getSession" } });
+        expect(replace).not.toHaveBeenCalled();
+      } finally {
+        window.removeEventListener("storage", listen);
+      }
+    });
+
+    it("tries again when the browser comes back online", async () => {
+      const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      const view = signedIn();
+      dropSession(view);
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+      await act(async () => {});
+
+      fetch.mockResolvedValue(new Response("{}", { status: 200 }));
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("asks the server only once for a visitor who stays signed out across pages", async () => {
+      const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+      sessionState = { data: null, status: "unauthenticated" };
+      const view = render(gate());
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
+
+      pathname = "/admin/gear";
+      view.rerender(gate());
+
+      await act(async () => {});
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("ignores a transient refresh failure", () => {

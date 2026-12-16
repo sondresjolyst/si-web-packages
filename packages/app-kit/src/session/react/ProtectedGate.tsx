@@ -19,17 +19,18 @@ export interface ProtectedGateProps {
  */
 export function ProtectedGate({ loginHref, fallback = null, children }: ProtectedGateProps) {
   const router = useRouter();
-  const { status, promptOpen, usable, wasUsable, mayRender } = useSessionGate();
+  const { status, promptOpen, recovering, checking, usable, wasUsable, mayRender } = useSessionGate();
 
   useEffect(() => {
     // A page opened on a dead session must not render, or the user starts work they cannot save.
-    // A session that dies later keeps the page, and the prompt recovers it in place.
-    if (promptOpen) return;
+    // A session that dies later keeps the page, and the prompt recovers it in place. A signed-out
+    // status redirects only once the server confirms it, because a failed read reports it too.
+    if (promptOpen || recovering || checking) return;
     if (status === "unauthenticated" || (status === "authenticated" && !usable && !wasUsable)) {
       // replace, so Back does not return to a page that only redirects again.
       router.replace(loginHref);
     }
-  }, [status, usable, wasUsable, promptOpen, router, loginHref]);
+  }, [status, usable, wasUsable, promptOpen, recovering, checking, router, loginHref]);
 
   return mayRender ? children : fallback;
 }
