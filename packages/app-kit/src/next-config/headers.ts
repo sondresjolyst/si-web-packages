@@ -44,6 +44,8 @@ export interface CspOptions {
   frameSrc?: readonly string[] | undefined;
   /** The sources for `object-src`. Defaults to `'none'`, since no page embeds an object. */
   objectSrc?: readonly string[] | undefined;
+  /** The extra sources for `form-action`. */
+  formAction?: readonly string[] | undefined;
 }
 
 const sources = (list: readonly (string | false | undefined)[]) => list.filter(Boolean).join(" ");
@@ -65,7 +67,7 @@ export function contentSecurityPolicy(o: CspOptions): string {
     `object-src ${sources(o.objectSrc ?? ["'none'"])}`,
     "font-src 'self'",
     "base-uri 'self'",
-    "form-action 'self'",
+    `form-action ${sources(["'self'", ...(o.formAction ?? [])])}`,
     "frame-ancestors 'none'",
     "upgrade-insecure-requests",
   ].join("; ");

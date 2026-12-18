@@ -192,6 +192,7 @@ export default defineAppConfig({
 | `contentImages` | `boolean` | Whether to proxy `/content-images/*` to the API's `/content-images/*`, so the browser never contacts the API host. |
 | `scriptSrc`, `connectSrc`, `imgSrc` | `string[]` | Extra sources for those directives. |
 | `frameSrc`, `objectSrc` | `string[]` | Sources for those directives. Both default to `'none'`. |
+| `formAction` | `string[]` | Extra sources for `form-action`, after `'self'`. |
 | `pathHeaders` | `{ source, headers }[]` | Headers for particular paths, such as a file download. They come after the page headers and replace a page header of the same name. Every path keeps the rest. |
 | `permissionsPolicy` | `string` | Replaces `camera=(), microphone=(), geolocation=()`. |
 | `expireTime` | `number` | The seconds a cached page may be served after it was last generated. Defaults to a year, Next's default. |
@@ -2176,6 +2177,8 @@ defineAppConfig({
   scriptSrc: ["https://connect.facebook.net"],
   imgSrc: ["https://www.facebook.com"],
   connectSrc: ["https://www.facebook.com", "https://connect.facebook.net"],
+  frameSrc: ["https://www.facebook.com"],
+  formAction: ["https://www.facebook.com"],
 });
 ```
 
