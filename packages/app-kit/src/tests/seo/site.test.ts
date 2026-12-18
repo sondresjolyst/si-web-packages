@@ -150,6 +150,39 @@ describe("pageMetadata", () => {
     const meta = plain.pageMetadata({ locale: undefined as never, path: "/dyno-runs" });
     expect(meta.alternates).toEqual({ canonical: "/dyno-runs" });
   });
+
+  it("limits hreflang to the given locales", () => {
+    const languages = languagesOf(site.pageMetadata({ locale: "no", path: "/x", locales: ["no"] }));
+    expect(languages).toEqual({ no: "/no/x", "x-default": "/no/x" });
+    expect(languages).not.toHaveProperty("en");
+  });
+
+  it("omits x-default when the default locale is missing", () => {
+    const languages = languagesOf(site.pageMetadata({ locale: "en", path: "/x", locales: ["en"] }));
+    expect(languages).toEqual({ en: "/en/x" });
+  });
+
+  it("sets article Open Graph", () => {
+    const meta = site.pageMetadata({ locale: "no", path: "/x", article: { publishedTime: "2026-12-01T00:00:00Z", modifiedTime: "2026-12-02T00:00:00Z" } });
+    expect(meta.openGraph).toMatchObject({ type: "article", publishedTime: "2026-12-01T00:00:00Z", modifiedTime: "2026-12-02T00:00:00Z" });
+  });
+
+  it("is unchanged without the new options", () => {
+    expect(site.pageMetadata({ locale: "en", path: "/builds", title: "T", description: "D" })).toEqual({
+      title: "T",
+      description: "D",
+      alternates: { canonical: "/en/builds", languages: { no: "/no/builds", en: "/en/builds", "x-default": "/no/builds" } },
+      openGraph: {
+        type: "website",
+        siteName: "Altinnendata",
+        locale: "en",
+        url: "/en/builds",
+        title: "T",
+        description: "D",
+        images: [{ url: "/en/og", width: 1200, height: 630, type: "image/png", alt: "Altinnendata | Used PCs" }],
+      },
+    });
+  });
 });
 
 describe("siteMetadata", () => {

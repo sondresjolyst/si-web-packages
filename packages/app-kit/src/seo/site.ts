@@ -42,6 +42,10 @@ export interface PageMetadataInput<L extends string> {
   description?: string | undefined;
   /** The image URLs for the share preview. Defaults to the share image for the locale. */
   images?: string[] | undefined;
+  /** The locales this page exists in. Defaults to all. */
+  locales?: readonly L[] | undefined;
+  /** Marks the page as an article for Open Graph. */
+  article?: { publishedTime: string; modifiedTime: string } | undefined;
 }
 
 /** Options for `siteMetadata`. */
@@ -136,11 +140,14 @@ export function defineSite<L extends string = string>(config: SiteConfig<L>) {
 
   const absoluteLocaleUrl = (locale: L, path = ""): string => absoluteUrl(localePath(locale, path));
 
-  /** Builds the language alternates by BCP 47 tag. `x-default` points at the default locale. */
-  const languageAlternates = (path: string): Record<string, string> => ({
-    ...Object.fromEntries(locales.map(l => [tag(l), localePath(l, path)])),
-    ...(defaultLocale !== undefined ? { "x-default": localePath(defaultLocale, path) } : {}),
-  });
+  /** Builds the language alternates by BCP 47 tag. `x-default` points at the default locale, when the page exists in it. */
+  const languageAlternates = (path: string, only: readonly L[] = locales): Record<string, string> => {
+    const present = locales.filter(l => only.includes(l));
+    return {
+      ...Object.fromEntries(present.map(l => [tag(l), localePath(l, path)])),
+      ...(defaultLocale !== undefined && present.includes(defaultLocale) ? { "x-default": localePath(defaultLocale, path) } : {}),
+    };
+  };
 
   const fullTitle = (locale: L) => {
     const tagline = config.tagline?.(locale);
@@ -155,17 +162,17 @@ export function defineSite<L extends string = string>(config: SiteConfig<L>) {
   });
 
   /** Builds the canonical URL, hreflang set, and Open Graph for one public page. */
-  const pageMetadata = ({ locale, path = "", title, description, images }: PageMetadataInput<L>): Metadata => {
+  const pageMetadata = ({ locale, path = "", title, description, images, locales: only, article }: PageMetadataInput<L>): Metadata => {
     const canonical = localePath(locale, path);
     return {
       ...(title ? { title } : {}),
       ...(description ? { description } : {}),
       alternates: {
         canonical,
-        ...(locales.length > 0 ? { languages: languageAlternates(path) } : {}),
+        ...(locales.length > 0 ? { languages: languageAlternates(path, only) } : {}),
       },
       openGraph: {
-        type: "website",
+        ...(article ? { type: "article" as const, publishedTime: article.publishedTime, modifiedTime: article.modifiedTime } : { type: "website" as const }),
         siteName: config.name,
         locale: tag(locale),
         url: canonical,
