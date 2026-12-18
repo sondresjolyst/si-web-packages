@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.13.1...app-kit-v1.14.0) (2026-12-18)
+
+
+### Features
+
+* **app-kit:** add formAction option for extra form-action sources ([#185](https://github.com/sondresjolyst/si-web-packages/issues/185)) ([f2925d2](https://github.com/sondresjolyst/si-web-packages/commit/f2925d2c1baddcc110e81fa5da0a07a0a2cbdda0))
+
 ## [1.13.1](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.13.0...app-kit-v1.13.1) (2026-12-16)
 
 
