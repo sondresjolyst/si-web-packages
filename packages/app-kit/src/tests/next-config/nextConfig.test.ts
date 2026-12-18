@@ -111,6 +111,17 @@ describe("contentSecurityPolicy", () => {
     expect(csp).toContain("frame-src https://www.youtube-nocookie.com;");
     expect(csp).toContain("object-src 'self';");
   });
+  it("adds extra form-action sources after 'self'", () => {
+    expect(contentSecurityPolicy({ apiUrl: API, dev: false, formAction: [] })).toBe(PYTTOGPANNE_CSP);
+    expect(contentSecurityPolicy({ apiUrl: API, dev: false, formAction: ["https://www.facebook.com"] }))
+      .toContain("; form-action 'self' https://www.facebook.com; frame-ancestors");
+  });
+
+  it("passes the extra form-action sources through defineAppConfig", async () => {
+    const config = defineAppConfig({ apiUrl: API, dev: false, formAction: ["https://www.facebook.com"] });
+    const csp = (await config.headers!())[0]!.headers.find(h => h.key === "Content-Security-Policy")?.value;
+    expect(csp).toContain("form-action 'self' https://www.facebook.com;");
+  });
 });
 
 describe("securityHeaders", () => {
