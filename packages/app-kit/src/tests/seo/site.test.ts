@@ -167,6 +167,22 @@ describe("pageMetadata", () => {
     expect(meta.openGraph).toMatchObject({ type: "article", publishedTime: "2026-12-01T00:00:00Z", modifiedTime: "2026-12-02T00:00:00Z" });
   });
 
+  it("keeps the page's own locale in limited hreflang", () => {
+    const languages = languagesOf(site.pageMetadata({ locale: "en", path: "/x", locales: ["no"] }));
+    expect(languages).toEqual({ no: "/no/x", en: "/en/x", "x-default": "/no/x" });
+  });
+
+  it("has no language alternates on a site without locales, even when locales are given", () => {
+    const meta = plain.pageMetadata({ locale: undefined as never, path: "/x", locales: [] });
+    expect(meta.alternates).toEqual({ canonical: "/x" });
+  });
+
+  it("combines article and limited locales", () => {
+    const meta = site.pageMetadata({ locale: "en", path: "/x", locales: ["en"], article: { publishedTime: "2026-12-01T00:00:00Z", modifiedTime: "2026-12-02T00:00:00Z" } });
+    expect(languagesOf(meta)).toEqual({ en: "/en/x" });
+    expect(meta.openGraph).toMatchObject({ type: "article", locale: "en", publishedTime: "2026-12-01T00:00:00Z" });
+  });
+
   it("is unchanged without the new options", () => {
     expect(site.pageMetadata({ locale: "en", path: "/builds", title: "T", description: "D" })).toEqual({
       title: "T",

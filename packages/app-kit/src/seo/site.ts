@@ -164,12 +164,14 @@ export function defineSite<L extends string = string>(config: SiteConfig<L>) {
   /** Builds the canonical URL, hreflang set, and Open Graph for one public page. */
   const pageMetadata = ({ locale, path = "", title, description, images, locales: only, article }: PageMetadataInput<L>): Metadata => {
     const canonical = localePath(locale, path);
+    // A page always references itself, even when the caller left its own locale out.
+    const languages = locales.length > 0 ? languageAlternates(path, only ? [...only, locale] : locales) : {};
     return {
       ...(title ? { title } : {}),
       ...(description ? { description } : {}),
       alternates: {
         canonical,
-        ...(locales.length > 0 ? { languages: languageAlternates(path, only) } : {}),
+        ...(Object.keys(languages).length > 0 ? { languages } : {}),
       },
       openGraph: {
         ...(article ? { type: "article" as const, publishedTime: article.publishedTime, modifiedTime: article.modifiedTime } : { type: "website" as const }),
