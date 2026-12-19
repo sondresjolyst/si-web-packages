@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.14.0...app-kit-v1.15.0) (2026-12-19)
+
+
+### Features
+
+* **app-kit:** page metadata for limited locales and articles ([#187](https://github.com/sondresjolyst/si-web-packages/issues/187)) ([398f2d2](https://github.com/sondresjolyst/si-web-packages/commit/398f2d239bd97b2ede2645e3955fd2db062bc053))
+
 ## [1.14.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.13.1...app-kit-v1.14.0) (2026-12-18)
 
 
