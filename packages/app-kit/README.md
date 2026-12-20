@@ -553,7 +553,7 @@ Sign-in through an OAuth provider such as GitHub. The API must have the provider
 the user to the provider. The provider sends the user back to the callback page. The page checks the
 `state`, removes the stored entry so a reload cannot use it again, and signs in through the
 `external` provider. It then goes to the stored `returnTo`, or to `redirectTo` when `returnTo` is
-missing or does not start with a single `/`.
+missing or does not resolve to a path on this site.
 
 ```tsx
 // The sign-in page
