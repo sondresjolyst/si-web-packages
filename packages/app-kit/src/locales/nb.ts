@@ -67,6 +67,7 @@ export const nbExternalSignInStrings: ExternalSignInStrings = {
   signingIn: "Logger inn…",
   notAllowed: "Denne kontoen har ikke tilgang til å logge inn.",
   failed: "Innloggingen mislyktes.",
+  lockedOut: "Du har prøvd å logge inn for mange ganger, så innloggingen er låst en stund. Prøv igjen senere.",
   unavailable: "Innlogging er ikke tilgjengelig akkurat nå. Prøv igjen om litt.",
   expired: "Innloggingen har utløpt.",
   tryAgain: "Prøv igjen",

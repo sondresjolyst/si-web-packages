@@ -318,8 +318,8 @@ The session carries `user` (`id`, `name`, `email`, `roles`), `accessToken`, `err
 Decides when a user has to sign in again. It is safe to import from server code, such as the
 next-auth callbacks.
 
-- `SIGN_IN_ERRORS` holds the three codes a failed sign-in reports: `InvalidCredentials`,
-  `SignInUnavailable`, and `LockedOut`. Map them to the app's own messages.
+- `SIGN_IN_ERRORS` holds the five codes a failed sign-in reports: `InvalidCredentials`,
+  `SignInUnavailable`, `LockedOut`, `NotAllowed`, and `ExternalSignInFailed`. Map them to the app's own messages.
 - `SESSION_ERRORS` holds the values the jwt callback puts in `token.error` when the session cannot
   be recovered: `AbsoluteSessionExpired`, `RefreshTokenRejected`, and `NoRefreshToken`.
   `SessionError` is their union type.
@@ -580,7 +580,7 @@ Register the callback address, such as `https://example.com/login/callback`, wit
 | `returnTo` | `string` | Where the user goes after signing in. Button only. |
 | `redirectTo` | `string` | Where a signed-in user goes without a `returnTo`. Callback only. |
 | `loginHref` | `string` | The sign-in page, for the link to try again. Callback only. |
-| `strings` | `TextOverrides<ExternalSignInStrings>` | The text: `signIn`, `signingIn`, `notAllowed`, `failed`, `unavailable`, `expired`, and `tryAgain`. Use `nbExternalSignInStrings` for Norwegian. |
+| `strings` | `TextOverrides<ExternalSignInStrings>` | The text: `signIn`, `signingIn`, `notAllowed`, `failed`, `lockedOut`, `unavailable`, `expired`, and `tryAgain`. Use `nbExternalSignInStrings` for Norwegian. |
 
 `startExternalSignIn({ provider, authorizeUrl, clientId, callbackPath, returnTo })` does the same
 without the button, such as from your own control.

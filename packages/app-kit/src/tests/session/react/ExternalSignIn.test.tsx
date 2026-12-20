@@ -15,7 +15,7 @@ const ORIGIN = window.location.origin;
 function stored(extra: Record<string, unknown> = {}) {
   sessionStorage.setItem(
     KEY,
-    JSON.stringify({ provider: "github", state: "state-1", verifier: "verifier-1", returnTo: "/orders", ...extra }),
+    JSON.stringify({ provider: "github", state: "state-1", verifier: "verifier-1", returnTo: "/orders", redirectUri: `${ORIGIN}/login/callback`, ...extra }),
   );
 }
 
@@ -79,6 +79,29 @@ describe("ExternalSignInButton", () => {
   });
 });
 
+describe("ExternalSignInButton clicks", () => {
+  it("button ignores a second click while starting", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const original = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { origin: original.origin, set href(_value: string) { /* the redirect is not followed */ } },
+    });
+    try {
+      render(<ExternalSignInButton provider="github" authorizeUrl={GITHUB_AUTHORIZE_URL} clientId="c" callbackPath="/cb" />);
+      const button = screen.getByRole("button", { name: "Sign in" });
+      const first = userEvent.click(button);
+      button.click();
+      await first;
+      await waitFor(() => expect(setItem).toHaveBeenCalled());
+      expect(setItem.mock.calls.filter(([key]) => key === KEY)).toHaveLength(1);
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+      setItem.mockRestore();
+    }
+  });
+});
+
 describe("ExternalSignInCallback", () => {
   it("signs in with the stored verifier and goes to returnTo", async () => {
     stored();
@@ -104,7 +127,13 @@ describe("ExternalSignInCallback", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/admin"));
   });
 
-  it.each(["https://evil.example/", "//evil.example/", "/" + String.fromCharCode(92) + "evil.example/"])(
+  it.each([
+    "https://evil.example/",
+    "//evil.example/",
+    "/" + String.fromCharCode(92) + "evil.example/",
+    "/" + String.fromCharCode(9) + "/evil.example",
+    "/" + String.fromCharCode(10) + "/evil.example",
+  ])(
     "callback ignores a returnTo that leaves the site (%s)",
     async (returnTo) => {
       stored({ returnTo });
@@ -114,6 +143,33 @@ describe("ExternalSignInCallback", () => {
       await waitFor(() => expect(push).toHaveBeenCalledWith("/admin"));
     },
   );
+
+  it("goes to the resolved path of a returnTo with a query", async () => {
+    stored({ returnTo: "/orders?tab=2#top" });
+    arriveAt("?code=abc&state=state-1");
+    renderCallback();
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/orders?tab=2#top"));
+  });
+
+  it("sends the redirect uri the button used", async () => {
+    stored({ redirectUri: `${ORIGIN}/login/callback/` });
+    arriveAt("?code=abc&state=state-1");
+    window.history.replaceState(null, "", "/login/callback?code=abc&state=state-1");
+    renderCallback();
+
+    await waitFor(() => expect(signIn).toHaveBeenCalled());
+    expect(signIn.mock.calls[0]![1]).toMatchObject({ redirectUri: `${ORIGIN}/login/callback/` });
+  });
+
+  it("shows lockedOut when the account is locked", async () => {
+    stored();
+    arriveAt("?code=abc&state=state-1");
+    signIn.mockResolvedValue({ error: SIGN_IN_ERRORS.lockedOut });
+    renderCallback();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("temporarily locked");
+  });
 
   it("shows expired and never calls signIn when the state does not match", async () => {
     stored();

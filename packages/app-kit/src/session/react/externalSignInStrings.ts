@@ -8,6 +8,8 @@ export interface ExternalSignInStrings {
   /** For an account the API does not let in. */
   notAllowed: string;
   failed: string;
+  /** For a login the API has locked after too many failed sign-ins. */
+  lockedOut: string;
   unavailable: string;
   /** For a sign-in that was left open too long, was opened twice, or did not start on this device. */
   expired: string;
@@ -19,6 +21,7 @@ export const defaultExternalSignInStrings: ExternalSignInStrings = {
   signingIn: "Signing in…",
   notAllowed: "This account is not allowed to sign in.",
   failed: "Sign-in failed.",
+  lockedOut: "Too many failed attempts. This login is temporarily locked, try again later.",
   unavailable: "Sign-in is unavailable right now. Try again shortly.",
   expired: "This sign-in has expired.",
   tryAgain: "Try again",

@@ -9,7 +9,7 @@ import { Alert } from "../../ui/Alert";
 import { withDefaults, type TextOverrides } from "../../ui/withDefaults";
 import { SIGN_IN_ERRORS } from "../expiry";
 import { defaultExternalSignInStrings, type ExternalSignInStrings } from "./externalSignInStrings";
-import { isSameSitePath, takeExternalSignInEntry } from "./externalSignIn";
+import { sameSitePath, takeExternalSignInEntry } from "./externalSignIn";
 
 /** Props for `ExternalSignInCallback`. */
 export interface ExternalSignInCallbackProps {
@@ -20,10 +20,11 @@ export interface ExternalSignInCallbackProps {
   strings?: TextOverrides<ExternalSignInStrings> | undefined;
 }
 
-type Problem = "notAllowed" | "failed" | "unavailable" | "expired";
+type Problem = "notAllowed" | "lockedOut" | "failed" | "unavailable" | "expired";
 
 function problemOf(error: string): Problem {
   if (error === SIGN_IN_ERRORS.notAllowed) return "notAllowed";
+  if (error === SIGN_IN_ERRORS.lockedOut) return "lockedOut";
   if (error === SIGN_IN_ERRORS.unavailable) return "unavailable";
   return "failed";
 }
@@ -62,7 +63,7 @@ export function ExternalSignInCallback({ redirectTo, loginHref, strings }: Exter
           provider: entry.provider,
           code,
           codeVerifier: entry.verifier,
-          redirectUri: `${window.location.origin}${window.location.pathname}`,
+          redirectUri: entry.redirectUri,
           redirect: false,
         });
         if (result?.error) {
@@ -73,7 +74,7 @@ export function ExternalSignInCallback({ redirectTo, loginHref, strings }: Exter
           setProblem("failed");
           return;
         }
-        router.push(isSameSitePath(entry.returnTo) ? entry.returnTo : redirectTo);
+        router.push(sameSitePath(entry.returnTo) ?? redirectTo);
         router.refresh();
       } catch {
         setProblem("failed");
