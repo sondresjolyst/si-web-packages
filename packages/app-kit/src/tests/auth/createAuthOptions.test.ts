@@ -611,6 +611,107 @@ describe("sign-in", () => {
   });
 });
 
+describe("external sign-in", () => {
+  const externalOptions = createAuthOptions(config, {
+    env: { API_JWT_SECRET: SECRET },
+    http: apiClient,
+    externalSignIn: true,
+  });
+  const credentials = {
+    provider: "github",
+    code: "the-code",
+    codeVerifier: "the-verifier",
+    redirectUri: "https://app.example/signin/github",
+  };
+  // authorize does not read next-auth's request argument.
+  const authorize = (given: Partial<typeof credentials> = {}) =>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (externalOptions.providers[1] as any).options.authorize({ ...credentials, ...given }, {});
+
+  function failWithCode(status: number, code: string) {
+    apiClient.defaults.adapter = async config => {
+      calls += 1;
+      throw Object.assign(new Error(`status ${status}`), {
+        isAxiosError: true,
+        config,
+        response: { status, data: { message: "Refused", code } },
+      });
+    };
+  }
+
+  beforeEach(() => {
+    calls = 0;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    apiClient.defaults.adapter = originalAdapter;
+    vi.restoreAllMocks();
+  });
+
+  it("posts the code to the provider route and signs the user in", async () => {
+    const accessToken = apiToken();
+    let request: { url: string | undefined; data: string | undefined } = { url: undefined, data: undefined };
+    apiClient.defaults.adapter = async config => {
+      request = { url: config.url, data: config.data };
+      return { data: { token: accessToken, refreshToken: "RT-ext" }, status: 200, statusText: "OK", headers: {}, config };
+    };
+
+    const user = await authorize();
+
+    expect(request.url).toBe("/auth/external/github");
+    expect(JSON.parse(request.data!)).toEqual({
+      code: "the-code",
+      codeVerifier: "the-verifier",
+      redirectUri: "https://app.example/signin/github",
+    });
+    expect(user).toMatchObject({ id: "u1", accessToken, refreshToken: "RT-ext" });
+  });
+
+  it("maps notAllowed to its own sign-in error", async () => {
+    failWithCode(403, "notAllowed");
+
+    await expect(authorize()).rejects.toThrow(SIGN_IN_ERRORS.notAllowed);
+  });
+
+  it("maps a lockout to the same error as password sign-in", async () => {
+    failWithCode(401, "lockedOut");
+
+    await expect(authorize()).rejects.toThrow(SIGN_IN_ERRORS.lockedOut);
+  });
+
+  it.each(["unknownProvider", "externalSignInFailed", "emailUnavailable", "emailTaken", "inactiveAccount"])(
+    "maps %s to externalFailed",
+    async code => {
+      failWithCode(400, code);
+
+      await expect(authorize()).rejects.toThrow(SIGN_IN_ERRORS.externalFailed);
+    },
+  );
+
+  it("reports an unreachable API as unavailable", async () => {
+    apiClient.defaults.adapter = async () => {
+      throw Object.assign(new Error("connect refused"), { isAxiosError: true });
+    };
+
+    await expect(authorize()).rejects.toThrow(SIGN_IN_ERRORS.unavailable);
+  });
+
+  it("leaves the external provider out unless externalSignIn is set", () => {
+    expect(authOptions.providers).toHaveLength(1);
+    expect(externalOptions.providers).toHaveLength(2);
+    expect((externalOptions.providers[1] as { options?: { id?: string } }).options?.id).toBe("external");
+  });
+
+  it("rejects a provider name that is not a plain slug", async () => {
+    respondWith({ token: apiToken(), refreshToken: "RT-ext" });
+
+    await expect(authorize({ provider: "../login" })).rejects.toThrow(SIGN_IN_ERRORS.externalFailed);
+
+    expect(calls).toBe(0);
+  });
+});
+
 describe("sign-out", () => {
   // The signOut event reads only the token, so the rest of next-auth's arguments are left out.
   const signOut = (token: Partial<Token> | null) =>

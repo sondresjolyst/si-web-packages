@@ -33,6 +33,7 @@ interface SignUpState {
 interface ApiClaims {
   sub: string;
   unique_name: string;
+  email?: string;
   role?: string | string[];
   exp: number;
   iat: number;
@@ -59,6 +60,11 @@ interface AuthorizedUser extends User, SignUpState {
 export type AuthOptionsSettings = {
   /** The server environment, usually `process.env`. It holds the API JWT secret. */
   env: Record<string, string | undefined>;
+  /**
+   * Adds a second provider with the id `external`. It trades the code of an OAuth sign-in for the
+   * API's tokens. Off by default.
+   */
+  externalSignIn?: boolean;
 } & (
   | {
       /** The base URL of the API, such as `https://api.example.com/api`. */
@@ -133,6 +139,19 @@ function signInError(error: unknown): string {
   if (apiUnavailable(error)) return SIGN_IN_ERRORS.unavailable;
   return apiErrorCode(error) === "lockedOut" ? SIGN_IN_ERRORS.lockedOut : SIGN_IN_ERRORS.invalidCredentials;
 }
+
+// The sign-in error for a failed external sign-in. The lockout is the same as for a password. The
+// API refuses the account with notAllowed. Every other refusal looks the same to the user.
+function externalSignInError(error: unknown): string {
+  if (apiUnavailable(error)) return SIGN_IN_ERRORS.unavailable;
+  const code = apiErrorCode(error);
+  if (code === "lockedOut") return SIGN_IN_ERRORS.lockedOut;
+  if (code === "notAllowed") return SIGN_IN_ERRORS.notAllowed;
+  return SIGN_IN_ERRORS.externalFailed;
+}
+
+// The provider goes into the request path, so only a plain slug is let through.
+const PROVIDER_NAME = /^[a-z0-9-]{1,32}$/;
 
 // What a log line may contain. The error itself carries the request, which holds the password or
 // tokens.
@@ -244,6 +263,49 @@ export function createAuthOptions(config: SessionConfig, settings: AuthOptionsSe
     return next;
   }
 
+  const externalProvider = CredentialsProvider({
+    id: "external",
+    name: "External sign-in",
+    credentials: {
+      provider: { type: "text" },
+      code: { type: "text" },
+      codeVerifier: { type: "text" },
+      redirectUri: { type: "text" },
+    },
+    async authorize(credentials) {
+      try {
+        const provider = credentials?.provider;
+        if (!credentials || typeof provider !== "string" || !PROVIDER_NAME.test(provider)) {
+          throw new Error("The provider name is not valid");
+        }
+        const tokens = await postTokens(`/auth/external/${provider}`, {
+          code: credentials.code,
+          codeVerifier: credentials.codeVerifier,
+          redirectUri: credentials.redirectUri,
+        });
+        if (!tokens?.token || !tokens.refreshToken) {
+          throw new Error("External sign-in response had no tokens");
+        }
+        const claims = readClaims(tokens.token);
+        const user: AuthorizedUser = {
+          id: claims.sub,
+          name: claims.unique_name,
+          email: claims.email ?? "",
+          roles: rolesOf(claims),
+          accessToken: tokens.token,
+          refreshToken: tokens.refreshToken,
+          ...signUpState(tokens),
+        };
+        return user;
+      } catch (error) {
+        console.error("External sign-in failed", failureShape(error));
+        // No cause: next-auth logs this error, and the cause carries the code.
+        // eslint-disable-next-line preserve-caught-error
+        throw new Error(externalSignInError(error));
+      }
+    },
+  });
+
   return {
     providers: [
       CredentialsProvider({
@@ -283,6 +345,7 @@ export function createAuthOptions(config: SessionConfig, settings: AuthOptionsSe
           }
         },
       }),
+      ...(settings.externalSignIn ? [externalProvider] : []),
     ],
     pages: {
       signIn: config.loginRoute,

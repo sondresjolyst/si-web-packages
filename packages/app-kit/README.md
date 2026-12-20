@@ -242,6 +242,7 @@ export { handler as GET, handler as POST };
 | `apiUrl` | `string` | The base URL of the API. Sign-in posts to `/auth/login`, refresh to `/auth/refresh-token`, and sign-out to `/auth/logout` under it. An empty value throws. |
 | `env` | `Record<string, string \| undefined>` | The server environment, usually `process.env`. It supplies the secret that `jwtSecretEnvVar` names. |
 | `http` | `AxiosInstance` | The client for sign-in and refresh, with its own base URL. Use it in place of `apiUrl`, for tests. |
+| `externalSignIn` | `boolean` | Adds a second provider with the id `external`. Off by default. |
 
 next-auth reads `NEXTAUTH_SECRET` itself and refuses to run in production without it.
 
@@ -258,6 +259,16 @@ What the options do:
     sign-ins. The API gives it whether the password was right or wrong.
   - `SIGN_IN_ERRORS.invalidCredentials` for every other failure, including an unreadable token and
     an answer without both tokens.
+- **External sign-in:** with `externalSignIn: true` the options also hold a provider with the id
+  `external`. Call `signIn("external", { provider, code, codeVerifier, redirectUri, redirect: false })`.
+  It posts `{ code, codeVerifier, redirectUri }` to `/auth/external/{provider}` and expects the same
+  `{ token, refreshToken }` answer as the password sign-in. The provider name must be lowercase
+  letters, digits, and hyphens, at most 32 characters, or the sign-in fails without a request. If it
+  fails, next-auth's `error` holds one of these:
+  - `SIGN_IN_ERRORS.unavailable` and `SIGN_IN_ERRORS.lockedOut`, as for the password sign-in.
+  - `SIGN_IN_ERRORS.notAllowed` when the API answers with the code `notAllowed`.
+  - `SIGN_IN_ERRORS.externalFailed` for every other failure, such as `unknownProvider`,
+    `externalSignInFailed`, `emailUnavailable`, `emailTaken`, or `inactiveAccount`.
 - **Sign-up state:** for an API that opted in to sign-up, the login and refresh answers also hold
   `emailVerified` and `pendingConsents`. The session keeps both from each answer, so a change shows
   at the next refresh. A failed refresh keeps the last state until a later one answers. An API
