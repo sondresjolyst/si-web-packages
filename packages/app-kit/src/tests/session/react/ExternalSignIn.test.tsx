@@ -110,6 +110,8 @@ describe("ExternalSignInCallback", () => {
     "/" + String.fromCharCode(92) + "evil.example/",
     "/" + String.fromCharCode(9) + "/evil.example",
     "/" + String.fromCharCode(10) + "/evil.example",
+    "/.//evil.example",
+    "/a/..//evil.example",
   ])(
     "callback ignores a returnTo that leaves the site (%s)",
     async (returnTo) => {

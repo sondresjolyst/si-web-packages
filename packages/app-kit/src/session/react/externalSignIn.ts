@@ -101,7 +101,8 @@ export function sameSitePath(path: string | undefined): string | null {
   if (typeof path !== "string" || !path.startsWith("/") || hasUnsafeCharacter(path)) return null;
   try {
     const url = new URL(path, window.location.origin);
-    if (url.origin !== window.location.origin) return null;
+    // Dot segments can leave a path that starts with two slashes, which router.push reads as another host.
+    if (url.origin !== window.location.origin || url.pathname.startsWith("//")) return null;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return null;
