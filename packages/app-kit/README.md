@@ -545,6 +545,46 @@ same `auth` theme variables as `ResetPasswordFlow`.
 | `className` | `string` | Replaces the outer `max-w-md mx-auto px-4 py-16`. |
 | `onSignedIn` | `() => void` | Runs once after a successful sign-in, before the redirect. It gets no user data. Apps use it, for example, to send a sign-in event to analytics. It does not run for wrong credentials, a locked login, a stale CSRF token or any other failed result. If it throws, the sign-in still goes ahead. |
 
+### `ExternalSignInButton`, `ExternalSignInCallback` and `startExternalSignIn`
+
+Sign-in through an OAuth provider such as GitHub. The API must have the provider set up, and
+`createAuthOptions` must be called with `externalSignIn: true`. The button calls
+`startExternalSignIn`. It keeps a random `state` and a PKCE verifier in `sessionStorage`, then sends
+the user to the provider. The provider sends the user back to the callback page. The page checks the
+`state`, removes the stored entry so a reload cannot use it again, and signs in through the
+`external` provider. It then goes to the stored `returnTo`, or to `redirectTo` when `returnTo` is
+missing or does not start with a single `/`.
+
+```tsx
+// The sign-in page
+<ExternalSignInButton
+  provider="github"
+  authorizeUrl={GITHUB_AUTHORIZE_URL}
+  clientId={process.env.NEXT_PUBLIC_GITHUB_CLIENT_ID!}
+  callbackPath="/login/callback"
+  strings={{ signIn: "Sign in with GitHub" }}
+/>
+
+// src/app/login/callback/page.tsx
+<ExternalSignInCallback redirectTo="/admin" loginHref="/login" />
+```
+
+Register the callback address, such as `https://example.com/login/callback`, with the provider.
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `provider` | `string` | The provider's name at the API, such as `github`. Button only. |
+| `authorizeUrl` | `string` | The provider's authorize address. `GITHUB_AUTHORIZE_URL` is GitHub's. Button only. |
+| `clientId` | `string` | The OAuth client id. It is public. Button only. |
+| `callbackPath` | `string` | The path of the callback page. Button only. |
+| `returnTo` | `string` | Where the user goes after signing in. Button only. |
+| `redirectTo` | `string` | Where a signed-in user goes without a `returnTo`. Callback only. |
+| `loginHref` | `string` | The sign-in page, for the link to try again. Callback only. |
+| `strings` | `TextOverrides<ExternalSignInStrings>` | The text: `signIn`, `signingIn`, `notAllowed`, `failed`, `unavailable`, `expired`, and `tryAgain`. Use `nbExternalSignInStrings` for Norwegian. |
+
+`startExternalSignIn({ provider, authorizeUrl, clientId, callbackPath, returnTo })` does the same
+without the button, such as from your own control.
+
 ## `@sjolystinnovation/app-kit/api`
 
 The browser side of the API: the axios clients, error messages, field errors, and services for the

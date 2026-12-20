@@ -18,6 +18,7 @@ import type { LegalPageViewStrings } from "../legal/legalPageViewStrings";
 import type { SectionsEditorStrings } from "../sections/sectionsEditorStrings";
 import type { SharedSectionType } from "../sections/types";
 import type { CredentialsFormStrings } from "../session/react/credentialsFormStrings";
+import type { ExternalSignInStrings } from "../session/react/externalSignInStrings";
 import type { LoginPageStrings } from "../session/react/loginPageStrings";
 import type { SessionExpiryGuardStrings } from "../session/react/sessionExpiryGuardStrings";
 import type { ConfirmDialogStrings } from "../ui/confirmDialogStrings";
@@ -58,6 +59,17 @@ export const nbLoginPageStrings: LoginPageStrings = {
   forgotPassword: "Glemt passord?",
   registerPrompt: "Har du ikke konto?",
   register: "Opprett konto",
+};
+
+/** For `ExternalSignInButton` and `ExternalSignInCallback`. */
+export const nbExternalSignInStrings: ExternalSignInStrings = {
+  signIn: "Logg inn",
+  signingIn: "Logger inn…",
+  notAllowed: "Denne kontoen har ikke tilgang til å logge inn.",
+  failed: "Innloggingen mislyktes.",
+  unavailable: "Innlogging er ikke tilgjengelig akkurat nå. Prøv igjen om litt.",
+  expired: "Innloggingen har utløpt.",
+  tryAgain: "Prøv igjen",
 };
 
 /** For `SessionExpiryGuard`. */
