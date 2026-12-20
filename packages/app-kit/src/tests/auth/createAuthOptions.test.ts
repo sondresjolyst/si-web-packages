@@ -668,6 +668,24 @@ describe("external sign-in", () => {
     expect(user).toMatchObject({ id: "u1", accessToken, refreshToken: "RT-ext" });
   });
 
+  it("passes the authorized user through the jwt callback with roles and session times", async () => {
+    const accessToken = apiToken();
+    respondWith({ token: accessToken, refreshToken: "RT-ext" });
+    const before = Date.now();
+
+    const user = await authorize();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const token: Token = await (externalOptions.callbacks!.jwt as any)({ token: {}, user });
+
+    expect(token.accessToken).toBe(accessToken);
+    expect(token.refreshToken).toBe("RT-ext");
+    expect(token.user).toEqual({ id: "u1", name: "admin", email: "a@b.no", roles: ["Admin"] });
+    expect(token.loginAt).toBeGreaterThanOrEqual(before);
+    const exp = (jwt.decode(accessToken) as { exp: number }).exp * 1000;
+    expect(exp - token.refreshAt!).toBe(5 * 60 * 1000);
+    expect(token.error).toBeUndefined();
+  });
+
   it("maps notAllowed to its own sign-in error", async () => {
     failWithCode(403, "notAllowed");
 
