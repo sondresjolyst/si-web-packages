@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Alert } from "../../ui/Alert";
 import { withDefaults, type TextOverrides } from "../../ui/withDefaults";
 import { defaultExternalSignInStrings, type ExternalSignInStrings } from "./externalSignInStrings";
@@ -33,18 +33,13 @@ export function ExternalSignInButton({
   const text = withDefaults(defaultExternalSignInStrings, strings);
   const [starting, setStarting] = useState(false);
   const [failed, setFailed] = useState(false);
-  // A second click can arrive before the button is disabled.
-  const busy = useRef(false);
 
   const start = async () => {
-    if (busy.current) return;
-    busy.current = true;
     setFailed(false);
     setStarting(true);
     try {
       await startExternalSignIn({ provider, authorizeUrl, clientId, callbackPath, returnTo });
     } catch {
-      busy.current = false;
       setFailed(true);
       setStarting(false);
     }

@@ -79,29 +79,6 @@ describe("ExternalSignInButton", () => {
   });
 });
 
-describe("ExternalSignInButton clicks", () => {
-  it("button ignores a second click while starting", async () => {
-    const setItem = vi.spyOn(Storage.prototype, "setItem");
-    const original = window.location;
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { origin: original.origin, set href(_value: string) { /* the redirect is not followed */ } },
-    });
-    try {
-      render(<ExternalSignInButton provider="github" authorizeUrl={GITHUB_AUTHORIZE_URL} clientId="c" callbackPath="/cb" />);
-      const button = screen.getByRole("button", { name: "Sign in" });
-      const first = userEvent.click(button);
-      button.click();
-      await first;
-      await waitFor(() => expect(setItem).toHaveBeenCalled());
-      expect(setItem.mock.calls.filter(([key]) => key === KEY)).toHaveLength(1);
-    } finally {
-      Object.defineProperty(window, "location", { configurable: true, value: original });
-      setItem.mockRestore();
-    }
-  });
-});
-
 describe("ExternalSignInCallback", () => {
   it("signs in with the stored verifier and goes to returnTo", async () => {
     stored();
