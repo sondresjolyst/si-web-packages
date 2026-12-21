@@ -242,6 +242,7 @@ export { handler as GET, handler as POST };
 | `apiUrl` | `string` | The base URL of the API. Sign-in posts to `/auth/login`, refresh to `/auth/refresh-token`, and sign-out to `/auth/logout` under it. An empty value throws. |
 | `env` | `Record<string, string \| undefined>` | The server environment, usually `process.env`. It supplies the secret that `jwtSecretEnvVar` names. |
 | `http` | `AxiosInstance` | The client for sign-in and refresh, with its own base URL. Use it in place of `apiUrl`, for tests. |
+| `externalSignIn` | `boolean` | Adds a second provider with the id `external`. Off by default. |
 
 next-auth reads `NEXTAUTH_SECRET` itself and refuses to run in production without it.
 
@@ -258,6 +259,16 @@ What the options do:
     sign-ins. The API gives it whether the password was right or wrong.
   - `SIGN_IN_ERRORS.invalidCredentials` for every other failure, including an unreadable token and
     an answer without both tokens.
+- **External sign-in:** with `externalSignIn: true` the options also hold a provider with the id
+  `external`. Call `signIn("external", { provider, code, codeVerifier, redirectUri, redirect: false })`.
+  It posts `{ code, codeVerifier, redirectUri }` to `/auth/external/{provider}` and expects the same
+  `{ token, refreshToken }` answer as the password sign-in. The provider name must be lowercase
+  letters, digits, and hyphens, at most 32 characters, or the sign-in fails without a request. If it
+  fails, next-auth's `error` holds one of these:
+  - `SIGN_IN_ERRORS.unavailable` and `SIGN_IN_ERRORS.lockedOut`, as for the password sign-in.
+  - `SIGN_IN_ERRORS.notAllowed` when the API answers with the code `notAllowed`.
+  - `SIGN_IN_ERRORS.externalFailed` for every other failure, such as `unknownProvider`,
+    `externalSignInFailed`, `emailUnavailable`, `emailTaken`, or `inactiveAccount`.
 - **Sign-up state:** for an API that opted in to sign-up, the login and refresh answers also hold
   `emailVerified` and `pendingConsents`. The session keeps both from each answer, so a change shows
   at the next refresh. A failed refresh keeps the last state until a later one answers. An API
@@ -307,8 +318,8 @@ The session carries `user` (`id`, `name`, `email`, `roles`), `accessToken`, `err
 Decides when a user has to sign in again. It is safe to import from server code, such as the
 next-auth callbacks.
 
-- `SIGN_IN_ERRORS` holds the three codes a failed sign-in reports: `InvalidCredentials`,
-  `SignInUnavailable`, and `LockedOut`. Map them to the app's own messages.
+- `SIGN_IN_ERRORS` holds the five codes a failed sign-in reports: `InvalidCredentials`,
+  `SignInUnavailable`, `LockedOut`, `NotAllowed`, and `ExternalSignInFailed`. Map them to the app's own messages.
 - `SESSION_ERRORS` holds the values the jwt callback puts in `token.error` when the session cannot
   be recovered: `AbsoluteSessionExpired`, `RefreshTokenRejected`, and `NoRefreshToken`.
   `SessionError` is their union type.
@@ -533,6 +544,46 @@ same `auth` theme variables as `ResetPasswordFlow`.
 | `formStrings` | `TextOverrides<CredentialsFormStrings>` | The form's text. |
 | `className` | `string` | Replaces the outer `max-w-md mx-auto px-4 py-16`. |
 | `onSignedIn` | `() => void` | Runs once after a successful sign-in, before the redirect. It gets no user data. Apps use it, for example, to send a sign-in event to analytics. It does not run for wrong credentials, a locked login, a stale CSRF token or any other failed result. If it throws, the sign-in still goes ahead. |
+
+### `ExternalSignInButton`, `ExternalSignInCallback` and `startExternalSignIn`
+
+Sign-in through an OAuth provider such as GitHub. The API must have the provider set up, and
+`createAuthOptions` must be called with `externalSignIn: true`. The button calls
+`startExternalSignIn`. It keeps a random `state` and a PKCE verifier in `sessionStorage`, then sends
+the user to the provider. The provider sends the user back to the callback page. The page checks the
+`state`, removes the stored entry so a reload cannot use it again, and signs in through the
+`external` provider. It then goes to the stored `returnTo`, or to `redirectTo` when `returnTo` is
+missing or does not resolve to a path on this site.
+
+```tsx
+// The sign-in page
+<ExternalSignInButton
+  provider="github"
+  authorizeUrl={GITHUB_AUTHORIZE_URL}
+  clientId={process.env.NEXT_PUBLIC_GITHUB_CLIENT_ID!}
+  callbackPath="/login/callback"
+  strings={{ signIn: "Sign in with GitHub" }}
+/>
+
+// src/app/login/callback/page.tsx
+<ExternalSignInCallback redirectTo="/admin" loginHref="/login" />
+```
+
+Register the callback address, such as `https://example.com/login/callback`, with the provider.
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `provider` | `string` | The provider's name at the API, such as `github`. Button only. |
+| `authorizeUrl` | `string` | The provider's authorize address. `GITHUB_AUTHORIZE_URL` is GitHub's. Button only. |
+| `clientId` | `string` | The OAuth client id. It is public. Button only. |
+| `callbackPath` | `string` | The path of the callback page. Button only. |
+| `returnTo` | `string` | Where the user goes after signing in. Button only. |
+| `redirectTo` | `string` | Where a signed-in user goes without a `returnTo`. Callback only. |
+| `loginHref` | `string` | The sign-in page, for the link to try again. Callback only. |
+| `strings` | `TextOverrides<ExternalSignInStrings>` | The text: `signIn`, `signingIn`, `notAllowed`, `failed`, `lockedOut`, `unavailable`, `expired`, and `tryAgain`. Use `nbExternalSignInStrings` for Norwegian. |
+
+`startExternalSignIn({ provider, authorizeUrl, clientId, callbackPath, returnTo })` does the same
+without the button, such as from your own control.
 
 ## `@sjolystinnovation/app-kit/api`
 

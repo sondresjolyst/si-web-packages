@@ -20,12 +20,16 @@ export const SESSION_ERRORS = {
  * look the same, so the message never hints that a password was right. Only an API that does not
  * answer, or a gateway error, reports `unavailable`. That depends on the server, never on the
  * password. `lockedOut` is the API's `lockedOut` code after too many failed sign-ins, which the API
- * gives whether the password was right or wrong.
+ * gives whether the password was right or wrong. The last two come from an external provider.
+ * `notAllowed` means the API does not let this account in. `externalFailed` covers every other
+ * refusal, such as an unknown provider, a rejected code, or an email that is missing or taken.
  */
 export const SIGN_IN_ERRORS = {
   invalidCredentials: "InvalidCredentials",
   unavailable: "SignInUnavailable",
   lockedOut: "LockedOut",
+  notAllowed: "NotAllowed",
+  externalFailed: "ExternalSignInFailed",
 } as const;
 
 /** One of the values in `SESSION_ERRORS`. */

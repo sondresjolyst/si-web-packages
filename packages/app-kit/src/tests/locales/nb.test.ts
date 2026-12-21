@@ -13,7 +13,7 @@ import { defaultConsentBannerStrings, defaultConsentSettingsLinkStrings } from "
 import { defaultLegalPageViewStrings } from "../../legal";
 import * as nb from "../../locales/nb";
 import { defaultSectionTypeLabels, defaultSectionsEditorStrings } from "../../sections";
-import { defaultCredentialsFormStrings, defaultLoginPageStrings, defaultSessionExpiryGuardStrings } from "../../session/react";
+import { defaultCredentialsFormStrings, defaultExternalSignInStrings, defaultLoginPageStrings, defaultSessionExpiryGuardStrings } from "../../session/react";
 import { defaultConfirmDialogStrings, defaultErrorStateStrings, defaultNotFoundStateStrings, defaultResetPasswordFlowStrings } from "../../ui";
 import { defaultPasswordStrings, passwordProblems, passwordSchema } from "../../validation";
 import { packagesImportedBy } from "../importGraph";
@@ -23,6 +23,7 @@ const pairs: [string, object, object][] = [
   ["nbPasswordStrings", nb.nbPasswordStrings, defaultPasswordStrings],
   ["nbCredentialsFormStrings", nb.nbCredentialsFormStrings, defaultCredentialsFormStrings],
   ["nbLoginPageStrings", nb.nbLoginPageStrings, defaultLoginPageStrings],
+  ["nbExternalSignInStrings", nb.nbExternalSignInStrings, defaultExternalSignInStrings],
   ["nbSessionExpiryGuardStrings", nb.nbSessionExpiryGuardStrings, defaultSessionExpiryGuardStrings],
   ["nbResetPasswordFlowStrings", nb.nbResetPasswordFlowStrings, defaultResetPasswordFlowStrings],
   ["nbErrorStateStrings", nb.nbErrorStateStrings, defaultErrorStateStrings],
