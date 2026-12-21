@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.15.0...app-kit-v1.16.0) (2026-12-21)
+
+
+### Features
+
+* **app-kit:** add external sign-in ([#192](https://github.com/sondresjolyst/si-web-packages/issues/192)) ([edebbd3](https://github.com/sondresjolyst/si-web-packages/commit/edebbd3675bc8ddd60aceb63852af88c19d3c379))
+
 ## [1.15.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.14.0...app-kit-v1.15.0) (2026-12-19)
 
 
