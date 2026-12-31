@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.16.0...app-kit-v1.17.0) (2026-12-31)
+
+
+### Features
+
+* **app-kit:** add inline placement to ConsentBanner and export cookie clear functions ([#198](https://github.com/sondresjolyst/si-web-packages/issues/198)) ([41c2d87](https://github.com/sondresjolyst/si-web-packages/commit/41c2d879900e2ce88bb49f08cc50dbbb43f9ab16))
+
 ## [1.16.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.15.0...app-kit-v1.16.0) (2026-12-21)
 
 
