@@ -34,10 +34,21 @@ export interface ConsentBannerProps {
   logEndpoint?: string | undefined;
   /** The `credentials` for the log request. Defaults to `"omit"`, so no cookie goes with it. */
   logCredentials?: RequestCredentials | undefined;
+  /**
+   * Where it shows. `"fixed"`, the default, pins it to the bottom of the screen. `"inline"` puts it in
+   * the normal flow at the full width of its parent, such as a stack of notices the app places itself.
+   */
+  placement?: "fixed" | "inline" | undefined;
   /** Classes for placing it, on the outer element. */
   className?: string | undefined;
   strings?: TextOverrides<ConsentBannerStrings> | undefined;
 }
+
+// The card takes pointer events back, so the banner works inside a parent that passes clicks through.
+const PLACEMENT = {
+  fixed: "pointer-events-none fixed inset-x-0 bottom-0 z-40 p-4 focus:outline-hidden sm:p-6",
+  inline: "pointer-events-none w-full focus:outline-hidden",
+} as const;
 
 // Both buttons share one class, so neither choice looks like the expected one.
 const button =
@@ -49,8 +60,8 @@ const button =
  * Asks for consent to marketing and ad measurement, with Accept and Reject as equal choices. It shows
  * while there is no choice, and again after `openConsentSettings`. Reopened over an earlier choice, it
  * also has a close button, and Escape closes it, both keeping that choice. It is a labelled region at
- * the bottom of the page, not a modal, so the page stays usable behind it. It renders nothing on the
- * server, since the choice lives in the browser.
+ * the bottom of the page, or in the page with `placement="inline"`, not a modal, so the page stays
+ * usable behind it. It renders nothing on the server, since the choice lives in the browser.
  */
 export function ConsentBanner({
   enabled,
@@ -59,6 +70,7 @@ export function ConsentBanner({
   maxAgeDays,
   logEndpoint,
   logCredentials,
+  placement = "fixed",
   className,
   strings,
 }: ConsentBannerProps) {
@@ -76,11 +88,12 @@ export function ConsentBanner({
     // A visitor who reopened the banner gets focus moved into it, and back to the opener once they choose.
     if (!show || !reopened) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    ref.current?.focus();
+    // Inline, it can sit far from the footer link that reopened it, and the page should not jump there.
+    ref.current?.focus(placement === "inline" ? { preventScroll: true } : undefined);
     return () => {
       if (opener?.isConnected) opener.focus();
     };
-  }, [show, reopened]);
+  }, [show, reopened, placement]);
 
   useEffect(() => {
     if (!closable) return;
@@ -105,7 +118,7 @@ export function ConsentBanner({
       aria-labelledby={headingId}
       aria-describedby={bodyId}
       tabIndex={-1}
-      className={cx("pointer-events-none fixed inset-x-0 bottom-0 z-40 p-4 focus:outline-hidden sm:p-6", className)}
+      className={cx(PLACEMENT[placement] ?? PLACEMENT.fixed, className)}
     >
       <div className="pointer-events-auto mx-auto max-w-2xl rounded-dialog border border-button-secondary-border bg-dialog-bg p-5 shadow-xl">
         <div className="flex items-start justify-between gap-4">

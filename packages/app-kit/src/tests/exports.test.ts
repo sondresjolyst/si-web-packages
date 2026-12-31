@@ -20,7 +20,6 @@ describe("entry points", () => {
     ["consent", consent, "resetConsentStore"],
     ["consent", consent, "startPixel"],
     ["consent", consent, "stopPixel"],
-    ["consent", consent, "clearPixelCookies"],
     ["consent", consent, "getStoredConsent"],
     ["consent", consent, "applyConsentOptions"],
     ["consent", consent, "recheckConsent"],
@@ -42,6 +41,9 @@ describe("entry points", () => {
     expect(api.mergeCompanyInfo).toBe(company.mergeCompanyInfo);
     expect(Object.keys(consent)).toEqual(
       expect.arrayContaining(["ConsentBanner", "ConsentSettingsLink", "MetaPixel", "openConsentSettings", "setConsent", "closeConsentSettings", "trackPixel", "useConsent"]),
+    );
+    expect(Object.keys(consent)).toEqual(
+      expect.arrayContaining(["clearPixelCookies", "clearTikTokPixelCookies", "clearGoogleAnalyticsCookies"]),
     );
     expect(Object.keys(testing)).toEqual(expect.arrayContaining(["nextAuthMock", "resetTestMocks"]));
   });

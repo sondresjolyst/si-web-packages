@@ -306,7 +306,7 @@ describe("MetaPixel", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     setConsent({ marketing: true });
     expect(startPixel(ID)).toBeTypeOf("function");
-    expect(startPixel("999")).toBeUndefined();
+    expect(startPixel("99999")).toBeUndefined();
     expect(startPixel(ID, { maxAgeDays: 30 })).toBeUndefined();
     expect(calls().filter(c => c[0] === "init")).toEqual([["init", ID]]);
     expect(calls().filter(c => c[0] === "consent")).toHaveLength(1);
@@ -587,15 +587,15 @@ describe("MetaPixel", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     setConsent({ marketing: true });
     const { rerender } = render(<MetaPixel pixelId={ID} />);
-    rerender(<MetaPixel pixelId="999" />);
+    rerender(<MetaPixel pixelId="99999" />);
     navigation.pathname = "/products";
-    rerender(<MetaPixel pixelId="999" />);
+    rerender(<MetaPixel pixelId="99999" />);
 
     expect(calls().filter(c => c[0] === "init")).toEqual([["init", ID]]);
     expect(calls().filter(c => c[0] === "consent")).toEqual([["consent", "grant"]]);
     expect(pageViews()).toHaveLength(1);
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]![0]).toContain("999");
+    expect(warn.mock.calls[0]![0]).toContain("99999");
   });
 
   it("ignores another pixel ID without a warning in production", () => {
@@ -603,7 +603,7 @@ describe("MetaPixel", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     setConsent({ marketing: true });
     const { rerender } = render(<MetaPixel pixelId={ID} />);
-    rerender(<MetaPixel pixelId="999" />);
+    rerender(<MetaPixel pixelId="99999" />);
     expect(calls().filter(c => c[0] === "init")).toEqual([["init", ID]]);
     expect(warn).not.toHaveBeenCalled();
   });
@@ -698,9 +698,12 @@ describe("MetaPixel", () => {
 });
 
 describe("isValidPixelId", () => {
-  it("takes digits only", () => {
+  it("takes 5 to 20 digits", () => {
     expect(isValidPixelId(ID)).toBe(true);
-    expect(isValidPixelId("1")).toBe(true);
+    expect(isValidPixelId("12345")).toBe(true);
+    expect(isValidPixelId("1".repeat(20))).toBe(true);
+    expect(isValidPixelId("1234")).toBe(false);
+    expect(isValidPixelId("1".repeat(21))).toBe(false);
     expect(isValidPixelId("1e5")).toBe(false);
     expect(isValidPixelId("")).toBe(false);
     expect(isValidPixelId(123)).toBe(false);

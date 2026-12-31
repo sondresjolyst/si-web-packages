@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CONSENT_STORAGE_KEY, ConsentBanner, ConsentSettingsLink, getConsent, openConsentSettings, setConsent } from "../../consent";
 import { resetConsentStore } from "../../consent/consentStore";
 import { nbConsentBannerStrings, nbConsentSettingsLinkStrings } from "../../locales/nb";
@@ -172,6 +172,50 @@ describe("ConsentBanner", () => {
     expect(screen.getByRole("button", { name: "Avvis" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Lukk" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Les om informasjonskapsler" })).toHaveAttribute("href", "/informasjonskapsler");
+  });
+
+  it("is fixed to the bottom of the screen by default", () => {
+    render(<ConsentBanner enabled cookiesHref="/cookies" />);
+    expect(banner()).toHaveClass("fixed", "bottom-0", "p-4");
+  });
+
+  it("sits in the flow of its parent when inline, and its buttons work inside a parent that passes clicks through", async () => {
+    // jsdom does not compile Tailwind, so the two classes the banner relies on get their rules here.
+    const style = document.createElement("style");
+    style.textContent = ".pointer-events-none { pointer-events: none } .pointer-events-auto { pointer-events: auto }";
+    document.head.append(style);
+    try {
+      render(
+        <div className="pointer-events-none fixed bottom-0">
+          <ConsentBanner enabled cookiesHref="/cookies" placement="inline" />
+        </div>,
+      );
+
+      const region = banner()!;
+      expect(region).toHaveClass("w-full");
+      await userEvent.click(screen.getByRole("button", { name: "Accept" }));
+      expect(getConsent().marketing).toBe(true);
+    } finally {
+      style.remove();
+    }
+  });
+
+  it("takes focus without scrolling the page when reopened inline", async () => {
+    setConsent({ marketing: true });
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    try {
+      render(
+        <>
+          <ConsentBanner enabled cookiesHref="/cookies" placement="inline" />
+          <ConsentSettingsLink enabled />
+        </>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Cookie settings" }));
+      expect(banner()).toHaveFocus();
+      expect(focus.mock.calls[focus.mock.contexts.indexOf(banner()!)]).toEqual([{ preventScroll: true }]);
+    } finally {
+      focus.mockRestore();
+    }
   });
 
   it("hides when another part of the page records the choice", () => {

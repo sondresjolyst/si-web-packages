@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { getConsent, trackGoogleAnalytics, trackPixel } from "../../consent";
+import { clearGoogleAnalyticsCookies, clearPixelCookies, clearTikTokPixelCookies, getConsent, trackGoogleAnalytics, trackPixel } from "../../consent";
 
 describe("consent on the server", () => {
   it("never consents and never reads storage", () => {
@@ -11,5 +11,13 @@ describe("consent on the server", () => {
   it("tracks nothing", () => {
     expect(trackPixel("PageView")).toBe(false);
     expect(trackGoogleAnalytics("purchase", { value: 1 })).toBe(false);
+  });
+
+  it("clears no cookies and does not throw", () => {
+    expect(() => {
+      clearPixelCookies();
+      clearTikTokPixelCookies();
+      clearGoogleAnalyticsCookies();
+    }).not.toThrow();
   });
 });

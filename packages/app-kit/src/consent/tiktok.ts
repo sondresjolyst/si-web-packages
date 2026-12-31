@@ -233,8 +233,9 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
 const COOKIE_NAMES = ["_ttp", "_tt_enable_cookie", "ttclid", "ttcsid"];
 
 /** Removes the cookies the pixel sets on this site, on the host and each parent domain. */
-export function clearTikTokPixelCookies(hostname: string = window.location.hostname): void {
-  const labels = hostname.split(".");
+export function clearTikTokPixelCookies(hostname?: string): void {
+  if (typeof window === "undefined") return;
+  const labels = (hostname ?? window.location.hostname).split(".");
   const domains = [""];
   for (let i = 0; i < labels.length - 1; i++) domains.push(`; domain=.${labels.slice(i).join(".")}`);
   const names = new Set(COOKIE_NAMES);

@@ -40,9 +40,9 @@ interface PixelState {
 
 const states = new WeakMap<Fbq, PixelState>();
 
-/** Checks that a pixel ID is digits only, as Meta's are. */
+/** Checks that a pixel ID is 5 to 20 digits, as Meta's are. */
 export function isValidPixelId(pixelId: unknown): pixelId is string {
-  return typeof pixelId === "string" && /^[0-9]+$/.test(pixelId);
+  return typeof pixelId === "string" && /^[0-9]{5,20}$/.test(pixelId);
 }
 
 function pageState(): PixelState | undefined {
@@ -150,8 +150,9 @@ export function startPixel(pixelId: string, options: StartPixelOptions = {}): ((
 }
 
 /** Removes the cookies the pixel sets on this site, on the host and each parent domain. */
-export function clearPixelCookies(hostname: string = window.location.hostname): void {
-  const labels = hostname.split(".");
+export function clearPixelCookies(hostname?: string): void {
+  if (typeof window === "undefined") return;
+  const labels = (hostname ?? window.location.hostname).split(".");
   const domains = [""];
   for (let i = 0; i < labels.length - 1; i++) domains.push(`; domain=.${labels.slice(i).join(".")}`);
   for (const name of ["_fbp", "_fbc"]) {

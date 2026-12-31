@@ -2099,6 +2099,7 @@ though the page behind it stays usable. It renders nothing on the server.
 | `maxAgeDays` | `number` | How many days a choice holds before it is asked for again. Defaults to 365. Pass the same value to `MetaPixel`. |
 | `logEndpoint` | `string` | The URL of the consent log. Every choice is posted there. Leave it out to keep no log. |
 | `logCredentials` | `RequestCredentials` | The `credentials` of the log request. Defaults to `"omit"`. |
+| `placement` | `"fixed" \| "inline"` | Where it shows. The default is `"fixed"`, at the bottom of the screen. `"inline"` puts it in the normal flow at the full width of its parent, for an app that stacks its own notices. It enters the flow only once the browser has read the choice, so put it in a fixed or reserved container to avoid a layout shift. It keeps working inside a parent with `pointer-events: none`. |
 | `className` | `string` | Classes for placing it, on the outer element. |
 | `strings` | `TextOverrides<ConsentBannerStrings>` | The title, the text, the link text, and the button labels. The default text names Meta Pixel and its purpose. |
 
@@ -2142,7 +2143,7 @@ false. `className` replaces its default classes, and `strings.label` its text, w
 
 ### `MetaPixel` and `trackPixel`
 
-`MetaPixel` takes `pixelId`, digits only, and renders nothing for anything else. It takes the
+`MetaPixel` takes `pixelId`, 5 to 20 digits, and renders nothing for anything else. It takes the
 same `noticeVersion` and `maxAgeDays` as the banner. Once marketing consent is true, it adds
 Meta's base code and `fbevents.js`, calls `fbq('init', pixelId)` with no user data, and sends a
 PageView for the page. Before `init` it calls `fbq('set', 'autoConfig', false, pixelId)`, which
@@ -2180,6 +2181,9 @@ When the visitor withdraws, it calls `fbq('consent', 'revoke')` once and sends n
 own rules differ. Without consent it also removes the `_fbp` and `_fbc` cookies on the host and its
 parent domains, even those left from an earlier visit when the pixel never loaded on this page. A
 new Accept grants again without loading the script twice, and counts the page it happens on.
+A `MetaPixel` that unmounts or loses its `pixelId` keeps the cookies, so an app that drops the pixel
+calls `clearPixelCookies()` to remove them. Call it after the `MetaPixel` has unmounted, since a
+running pixel sets them again.
 
 Meta sets `_fbp` on the site's registrable domain, such as `example.com`, which is why the
 cookies are removed on the parent domains too. So apps on subdomains of one domain, such as
@@ -2251,7 +2255,10 @@ view is sent once per start, as with `MetaPixel`. On withdrawal it calls `ttq.re
 and removes the `_ttp`, `_tt_enable_cookie`, `ttclid` and `ttcsid` cookies and each `ttcsid_` cookie,
 on the host and its parent domains. TikTok's script then sends one notice of the revoke to TikTok,
 and nothing more. When the last `TikTokPixel` goes away while consent holds, it calls
-`ttq.holdConsent()`, not `revokeConsent`, and keeps the cookies. The next start grants again.
+`ttq.holdConsent()`, not `revokeConsent`, and keeps the cookies. The next start grants again. An app
+that drops the pixel calls `clearTikTokPixelCookies()` to remove them, after the `TikTokPixel` has
+unmounted, since a running pixel sets them again. It removes every `ttcsid_` cookie on the domain,
+also those of another pixel.
 
 Unlike Meta's `autoConfig`, TikTok's automatic events and Automatic Advanced Matching cannot be
 switched off in code. `events.js` turns on what TikTok's server says for the pixel, such as
@@ -2345,6 +2352,9 @@ It does not load the script or call `config` twice. After a stop it also sends
 the last release it sends that page view only when the URL has changed since the release, since the
 tag counted the page it released on and counted nothing while the flag was on. A StrictMode re-run
 or a remount in the same task keeps the flag off and sends no second page view.
+An app that drops Google Analytics calls `clearGoogleAnalyticsCookies()` to remove the cookies, after
+the `GoogleAnalytics` has unmounted, since a running tag sets them again. It removes every `_ga_`
+cookie on the domain, also those of another measurement ID.
 
 A `window.dataLayer` already on the page, such as from Tag Manager, is kept, and its commands are
 added after the page's own. A `window.gtag` already there is kept too. A `window.dataLayer` that is
