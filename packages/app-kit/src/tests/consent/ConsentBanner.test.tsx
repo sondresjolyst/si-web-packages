@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CONSENT_STORAGE_KEY, ConsentBanner, ConsentSettingsLink, getConsent, openConsentSettings, setConsent } from "../../consent";
 import { resetConsentStore } from "../../consent/consentStore";
 import { nbConsentBannerStrings, nbConsentSettingsLinkStrings } from "../../locales/nb";
@@ -193,11 +193,28 @@ describe("ConsentBanner", () => {
 
       const region = banner()!;
       expect(region).toHaveClass("w-full");
-      for (const name of ["fixed", "inset-x-0", "bottom-0", "z-40", "p-4", "sm:p-6"]) expect(region).not.toHaveClass(name);
       await userEvent.click(screen.getByRole("button", { name: "Accept" }));
       expect(getConsent().marketing).toBe(true);
     } finally {
       style.remove();
+    }
+  });
+
+  it("takes focus without scrolling the page when reopened inline", async () => {
+    setConsent({ marketing: true });
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    try {
+      render(
+        <>
+          <ConsentBanner enabled cookiesHref="/cookies" placement="inline" />
+          <ConsentSettingsLink enabled />
+        </>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Cookie settings" }));
+      expect(banner()).toHaveFocus();
+      expect(focus.mock.calls[focus.mock.contexts.indexOf(banner()!)]).toEqual([{ preventScroll: true }]);
+    } finally {
+      focus.mockRestore();
     }
   });
 

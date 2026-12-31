@@ -218,8 +218,9 @@ export function startGoogleAnalytics(measurementId: string, options: ConsentOpti
 }
 
 /** Removes the `_ga` cookie and each `_ga_` cookie on this site, on the host and each parent domain. */
-export function clearGoogleAnalyticsCookies(hostname: string = window.location.hostname): void {
-  const labels = hostname.split(".");
+export function clearGoogleAnalyticsCookies(hostname?: string): void {
+  if (typeof window === "undefined") return;
+  const labels = (hostname ?? window.location.hostname).split(".");
   const domains = [""];
   for (let i = 0; i < labels.length - 1; i++) domains.push(`; domain=.${labels.slice(i).join(".")}`);
   const names = new Set(["_ga"]);

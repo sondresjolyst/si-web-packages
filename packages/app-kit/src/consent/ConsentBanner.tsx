@@ -88,11 +88,12 @@ export function ConsentBanner({
     // A visitor who reopened the banner gets focus moved into it, and back to the opener once they choose.
     if (!show || !reopened) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    ref.current?.focus();
+    // Inline, it can sit far from the footer link that reopened it, and the page should not jump there.
+    ref.current?.focus(placement === "inline" ? { preventScroll: true } : undefined);
     return () => {
       if (opener?.isConnected) opener.focus();
     };
-  }, [show, reopened]);
+  }, [show, reopened, placement]);
 
   useEffect(() => {
     if (!closable) return;
@@ -117,7 +118,7 @@ export function ConsentBanner({
       aria-labelledby={headingId}
       aria-describedby={bodyId}
       tabIndex={-1}
-      className={cx(PLACEMENT[placement], className)}
+      className={cx(PLACEMENT[placement] ?? PLACEMENT.fixed, className)}
     >
       <div className="pointer-events-auto mx-auto max-w-2xl rounded-dialog border border-button-secondary-border bg-dialog-bg p-5 shadow-xl">
         <div className="flex items-start justify-between gap-4">
