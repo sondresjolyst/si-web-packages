@@ -2143,7 +2143,7 @@ false. `className` replaces its default classes, and `strings.label` its text, w
 
 ### `MetaPixel` and `trackPixel`
 
-`MetaPixel` takes `pixelId`, digits only, and renders nothing for anything else. It takes the
+`MetaPixel` takes `pixelId`, 5 to 20 digits, and renders nothing for anything else. It takes the
 same `noticeVersion` and `maxAgeDays` as the banner. Once marketing consent is true, it adds
 Meta's base code and `fbevents.js`, calls `fbq('init', pixelId)` with no user data, and sends a
 PageView for the page. Before `init` it calls `fbq('set', 'autoConfig', false, pixelId)`, which

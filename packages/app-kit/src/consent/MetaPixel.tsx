@@ -8,7 +8,7 @@ import { useConsent } from "./useConsent";
 
 /** Props for `MetaPixel`. */
 export interface MetaPixelProps {
-  /** The Meta Pixel ID, digits only. Anything else, or none, keeps the pixel off. */
+  /** The Meta Pixel ID, 5 to 20 digits. Anything else, or none, keeps the pixel off. */
   pixelId: string | null | undefined;
   /** The same `noticeVersion` as `ConsentBanner` gets. A choice made for another one counts as no consent. */
   noticeVersion?: string | undefined;

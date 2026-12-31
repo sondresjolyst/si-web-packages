@@ -40,9 +40,9 @@ interface PixelState {
 
 const states = new WeakMap<Fbq, PixelState>();
 
-/** Checks that a pixel ID is digits only, as Meta's are. */
+/** Checks that a pixel ID is 5 to 20 digits, as Meta's are. */
 export function isValidPixelId(pixelId: unknown): pixelId is string {
-  return typeof pixelId === "string" && /^[0-9]+$/.test(pixelId);
+  return typeof pixelId === "string" && /^[0-9]{5,20}$/.test(pixelId);
 }
 
 function pageState(): PixelState | undefined {
