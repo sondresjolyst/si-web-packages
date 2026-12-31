@@ -174,6 +174,33 @@ describe("ConsentBanner", () => {
     expect(screen.getByRole("link", { name: "Les om informasjonskapsler" })).toHaveAttribute("href", "/informasjonskapsler");
   });
 
+  it("is fixed to the bottom of the screen by default", () => {
+    render(<ConsentBanner enabled cookiesHref="/cookies" />);
+    expect(banner()).toHaveClass("fixed", "bottom-0", "p-4");
+  });
+
+  it("sits in the flow of its parent when inline, and its buttons work inside a parent that passes clicks through", async () => {
+    // jsdom does not compile Tailwind, so the two classes the banner relies on get their rules here.
+    const style = document.createElement("style");
+    style.textContent = ".pointer-events-none { pointer-events: none } .pointer-events-auto { pointer-events: auto }";
+    document.head.append(style);
+    try {
+      render(
+        <div className="pointer-events-none fixed bottom-0">
+          <ConsentBanner enabled cookiesHref="/cookies" placement="inline" />
+        </div>,
+      );
+
+      const region = banner()!;
+      expect(region).toHaveClass("w-full");
+      for (const name of ["fixed", "inset-x-0", "bottom-0", "z-40", "p-4", "sm:p-6"]) expect(region).not.toHaveClass(name);
+      await userEvent.click(screen.getByRole("button", { name: "Accept" }));
+      expect(getConsent().marketing).toBe(true);
+    } finally {
+      style.remove();
+    }
+  });
+
   it("hides when another part of the page records the choice", () => {
     render(<Page />);
     act(() => setConsent({ marketing: false }));
