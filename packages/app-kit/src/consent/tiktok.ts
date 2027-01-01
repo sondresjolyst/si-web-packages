@@ -52,11 +52,14 @@ interface TikTokPixelState {
    */
   heldDecidedAt?: string | undefined;
   /**
-   * Whether this module loaded the pixel with TikTok's history tracking off, so TikTokPixel sends the
-   * page view of each client navigation. A pixel the page loaded before keeps TikTok's own tracking.
+   * Whether app-kit loaded the pixel with TikTok's history tracking off, so each URL change is
+   * counted here. A pixel the page loaded itself keeps TikTok's own tracking.
    */
   tracksNavigation: boolean;
-  /** The URL of the last page view sent, so several mounts count a navigation once. */
+  /**
+   * The URL of the last page view sent, so a URL is counted once, also by a remount that comes back
+   * to it. A stop or a revoke clears it, so the next grant counts its page again.
+   */
   pageHref?: string | undefined;
 }
 
@@ -167,13 +170,49 @@ function call(ttq: Ttq, method: string, ...args: unknown[]): void {
 
 /**
  * Withdraws in the pixel when the choice no longer counts under the page's rules, also with no
- * TikTokPixel mounted. A pixel held after the last mount went away still caches page views, and a
- * later grant would send them. A withdrawal, or a choice that expires and is rechecked, revokes
- * here instead, so that queue is dropped.
+ * TikTokPixel mounted. A pixel held after the last mount went away still caches events, and a later
+ * grant would send them. A withdrawal, or a choice that expires and is rechecked, revokes here
+ * instead, so that queue is dropped.
  */
 function onConsentChange(): void {
   const state = pageState();
   if (state && !state.revoked && !getConsent(state.options).marketing) stopTikTokPixel();
+}
+
+/** Finds the hook on window, so a copy of this module loaded again, such as by HMR, takes it over. */
+const HISTORY_HOOK = Symbol.for("@sjolystinnovation/app-kit/tiktok-history");
+
+type HookWindow = Window & { [HISTORY_HOOK]?: () => void };
+
+/** Counts the new URL once the change has settled, as TikTok's own history tracking does. */
+function onLocationChange(): void {
+  setTimeout(trackTikTokNavigation, 0);
+}
+
+/**
+ * Wraps pushState and replaceState once for the page, as TikTok's script does. The wrappers stay,
+ * since Next.js and others wrap them in turn and restoring would drop theirs. Without a TikTokPixel
+ * holding the pixel they send nothing.
+ */
+function watchHistory(): void {
+  const w = window as HookWindow;
+  const installed = HISTORY_HOOK in w;
+  w[HISTORY_HOOK] = onLocationChange;
+  if (installed) return;
+  for (const method of ["pushState", "replaceState"] as const) {
+    const original = window.history[method];
+    window.history[method] = function (this: History, ...args: Parameters<History["pushState"]>) {
+      original.apply(this, args);
+      w[HISTORY_HOOK]?.();
+    };
+  }
+}
+
+/** Sends the page view of a new URL while a TikTokPixel holds a pixel app-kit loaded. */
+function trackTikTokNavigation(): void {
+  const state = pageState();
+  if (!state?.tracksNavigation || state.pageHref === window.location.href) return;
+  if (send("page")) state.pageHref = window.location.href;
 }
 
 /**
@@ -194,6 +233,8 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
   if (!state) {
     const { noticeVersion, maxAgeDays } = options;
     const loaded = Boolean(ttq._i?.[pixelId]);
+    // A pixel loaded with the history tracking off was loaded by app-kit, such as before HMR.
+    const ours = ttq._o?.[pixelId]?.historyObserver === false;
     state = {
       pixelId,
       options: { noticeVersion, maxAgeDays },
@@ -201,7 +242,7 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
       generation: 0,
       granted: false,
       revoked: false,
-      tracksNavigation: !loaded,
+      tracksNavigation: !loaded || ours,
     };
     states.set(ttq, state);
     // Consent mode: events wait in the pixel until consent is granted or revoked.
@@ -219,14 +260,18 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
   // them before the grant. A remount under the same choice keeps them.
   if (state.heldDecidedAt !== undefined && getStoredConsent().record?.decidedAt !== state.heldDecidedAt) {
     call(ttq, "revokeConsent");
+    state.pageHref = undefined;
   }
   state.heldDecidedAt = undefined;
   call(ttq, "grantConsent");
   const resumed = !state.granted;
   state.granted = true;
   state.revoked = false;
+  if (state.holders === 0) window.addEventListener("popstate", onLocationChange);
   state.holders++;
-  if (resumed && send("page")) state.pageHref = window.location.href;
+  if (state.tracksNavigation) watchHistory();
+  // A remount on the URL the last mount left was counted already.
+  if (resumed && state.pageHref !== window.location.href && send("page")) state.pageHref = window.location.href;
   const held = state;
   const generation = held.generation;
   let released = false;
@@ -234,27 +279,18 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
     if (released || held.generation !== generation) return;
     released = true;
     held.holders--;
-    // With no TikTokPixel left, hold consent in ttq, so its own history tracking waits too. It holds
-    // rather than revokes, since consent still holds and a revoke sends TikTok a notice. The cookies
-    // stay, and the next grant resumes. A microtask lets a StrictMode or same-commit remount start
-    // again first.
+    // With no TikTokPixel left, hold consent in ttq, so nothing is sent. It holds rather than
+    // revokes, since consent still holds and TikTok deletes the data of a visitor who revokes. The
+    // cookies stay, and the next grant resumes. A microtask lets a StrictMode or same-commit remount
+    // start again first.
     queueMicrotask(() => {
       if (held.holders > 0 || !held.granted) return;
+      window.removeEventListener("popstate", onLocationChange);
       held.granted = false;
       held.heldDecidedAt = getStoredConsent().record?.decidedAt ?? "";
       call(ttq, "holdConsent");
     });
   };
-}
-
-/**
- * Sends the page view of a client navigation while a TikTokPixel runs the pixel. It does nothing for
- * a URL already counted, or for a pixel that counts navigations itself.
- */
-export function trackTikTokNavigation(): void {
-  const state = pageState();
-  if (!state?.tracksNavigation || state.pageHref === window.location.href) return;
-  if (send("page")) state.pageHref = window.location.href;
 }
 
 /** The pixel's first-party cookies with a fixed name. Each `ttcsid_` cookie is found by its name. */
@@ -285,12 +321,14 @@ export function stopTikTokPixel(): void {
   clearTikTokPixelCookies();
   const ttq = pageTtq();
   if (!ttq) return;
+  window.removeEventListener("popstate", onLocationChange);
   const state = states.get(ttq);
   if (!state?.revoked) call(ttq, "revokeConsent");
   if (state) {
     state.revoked = true;
     state.granted = false;
     state.heldDecidedAt = undefined;
+    state.pageHref = undefined;
     state.holders = 0;
     state.generation++;
   }

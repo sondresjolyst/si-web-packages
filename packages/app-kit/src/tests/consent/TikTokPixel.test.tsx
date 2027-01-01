@@ -54,8 +54,11 @@ function setTikTokCookies() {
 
 function navigate(path: string) {
   window.history.pushState(null, "", path);
-  navigation.pathname = path;
+  navigation.pathname = new URL(path, window.location.href).pathname;
 }
+
+/** Lets the page view of a URL change go out, as it waits for a timer. */
+const settle = () => act(async () => new Promise(resolve => setTimeout(resolve, 0)));
 
 /**
  * Stands in for events.js once it has loaded. As TikTok's script does, a hold queues events, a grant
@@ -165,7 +168,7 @@ describe("TikTokPixel", () => {
     expect(pages()).toHaveLength(1);
   });
 
-  it("sends one page view per client navigation, also with two mounts", () => {
+  it("sends one page view per URL change, query and hash included, also with two mounts", async () => {
     setConsent({ marketing: true });
     const Two = () => (
       <>
@@ -176,9 +179,16 @@ describe("TikTokPixel", () => {
     const { rerender } = render(<Two />);
     navigate("/products");
     rerender(<Two />);
-    navigate("/checkout");
-    rerender(<Two />);
-    expect(pages()).toHaveLength(3);
+    await settle();
+    navigate("/products?page=2");
+    await settle();
+    // Next.js replaces the entry with its own state after each navigation, on the same URL.
+    window.history.replaceState({ __NA: true }, "", "/products?page=2");
+    await settle();
+    History.prototype.pushState.call(window.history, null, "", "/products?page=2#reviews");
+    act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+    await settle();
+    expect(pages()).toHaveLength(4);
     expect(scripts()).toHaveLength(1);
   });
 
@@ -189,14 +199,17 @@ describe("TikTokPixel", () => {
     const sent = loadFakeSdk();
     navigate("/products");
     rerender(<Page pixel />);
+    await settle();
 
     rerender(<Page pixel={false} />);
     await act(async () => {});
     navigate("/no-pixel");
     rerender(<Page pixel={false} />);
+    await settle();
 
     navigate("/back");
     rerender(<Page pixel />);
+    await settle();
     expect(sent).toEqual(["/", "/products", "/back"]);
   });
 
@@ -317,7 +330,7 @@ describe("TikTokPixel", () => {
     expect(trackTikTok("Lead")).toBe(false);
   });
 
-  it("holds, not revokes, keeping the cookies, once the last TikTokPixel goes away, and resumes with one page view", async () => {
+  it("holds, not revokes, keeping the cookies, once the last TikTokPixel goes away, and resumes on the same URL with no second page view", async () => {
     setConsent({ marketing: true });
     document.cookie = "_ttp=abc; path=/";
     const { unmount } = render(<TikTokPixel pixelId={ID} />);
@@ -327,8 +340,8 @@ describe("TikTokPixel", () => {
     expect(document.cookie).toContain("_ttp=abc");
 
     render(<TikTokPixel pixelId={ID} />);
-    expect(calls().slice(-2)).toEqual([["grantConsent"], ["page"]]);
-    expect(pages()).toHaveLength(2);
+    expect(calls().at(-1)).toEqual(["grantConsent"]);
+    expect(pages()).toHaveLength(1);
     expect(trackTikTok("Lead")).toBe(true);
   });
 
@@ -398,7 +411,7 @@ describe("TikTokPixel", () => {
     await act(async () => {});
     render(<TikTokPixel pixelId={ID} />);
     expect(consentCalls()).toEqual(["holdConsent", "grantConsent", "holdConsent", "grantConsent"]);
-    expect(pages()).toHaveLength(2);
+    expect(pages()).toHaveLength(1);
   });
 
   it("revokes on a withdrawal after the last TikTokPixel has gone away", async () => {
@@ -537,13 +550,27 @@ describe("an existing window.ttq", () => {
     expect(calls().at(-1)).toEqual(["revokeConsent"]);
   });
 
-  it("does not load again a pixel the page has already loaded", () => {
+  it("does not load again a pixel the page has already loaded, and leaves its navigations to TikTok", async () => {
     const ttq = officialStub(true) as Ttq & { _i?: Record<string, unknown> };
     ttq._i = { [ID]: [] };
     setConsent({ marketing: true });
     render(<TikTokPixel pixelId={ID} />);
     expect(scripts()).toHaveLength(0);
     expect(calls()).toEqual([["holdConsent"], ["grantConsent"], ["page"]]);
+    navigate("/products");
+    await settle();
+    expect(pages()).toHaveLength(1);
+  });
+
+  it("keeps counting navigations for a pixel app-kit loaded before the module ran again", async () => {
+    const ttq = officialStub(true) as Ttq & { _i?: Record<string, unknown> };
+    ttq._i = { [ID]: [] };
+    ttq._o = { [ID]: { historyObserver: false } };
+    setConsent({ marketing: true });
+    render(<TikTokPixel pixelId={ID} />);
+    navigate("/products");
+    await settle();
+    expect(pages()).toHaveLength(2);
   });
 
   it("does nothing, with a warning in development, for a ttq that is not an array", () => {
