@@ -52,7 +52,7 @@ const PLACEMENT = {
 
 // Both buttons share one class, so neither choice looks like the expected one.
 const button =
-  "w-full rounded-button border border-button-secondary-border px-4 py-2.5 text-sm font-semibold text-button-secondary-text " +
+  "min-h-11 w-full min-w-0 rounded-button border border-button-secondary-border px-4 py-2.5 text-sm font-semibold text-button-secondary-text " +
   "hover:bg-button-secondary-hover-bg focus:outline-hidden focus-visible:ring-(length:--input-focus-ring-width) " +
   "focus-visible:ring-input-focus-ring focus-visible:ring-offset-2";
 
@@ -120,9 +120,9 @@ export function ConsentBanner({
       tabIndex={-1}
       className={cx(PLACEMENT[placement] ?? PLACEMENT.fixed, className)}
     >
-      <div className="pointer-events-auto mx-auto max-w-2xl rounded-dialog border border-button-secondary-border bg-dialog-bg p-5 shadow-xl">
+      <div className="pointer-events-auto mx-auto max-w-2xl wrap-break-word rounded-dialog border border-button-secondary-border bg-dialog-bg p-5 shadow-xl">
         <div className="flex items-start justify-between gap-4">
-          <h2 id={headingId} className="text-base font-bold text-dialog-title">
+          <h2 id={headingId} className="min-w-0 text-base font-bold text-dialog-title">
             {text.title}
           </h2>
           {closable && (
@@ -144,7 +144,8 @@ export function ConsentBanner({
             {text.cookiePolicy}
           </Link>
         </p>
-        <div className="mt-4 grid grid-cols-2 gap-3">
+        {/* Side by side while both fit, stacked with large text. A wrapped label grows both buttons alike. */}
+        <div className="mt-4 grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-3">
           <button type="button" className={button} onClick={() => choose(false)}>
             {text.reject}
           </button>
