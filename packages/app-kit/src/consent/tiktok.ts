@@ -184,20 +184,27 @@ const HISTORY_HOOK = Symbol.for("@sjolystinnovation/app-kit/tiktok-history");
 
 type HookWindow = Window & { [HISTORY_HOOK]?: () => void };
 
-/** Counts the new URL once the change has settled, as TikTok's own history tracking does. */
-function onLocationChange(): void {
-  setTimeout(trackTikTokNavigation, 0);
+const locationListeners = new Set<() => void>();
+
+/**
+ * Tells each TikTokPixel that the URL has changed. Next.js changes the URL while React commits a
+ * route, when React takes no updates, so the news waits for a microtask.
+ */
+function notifyLocation(): void {
+  queueMicrotask(() => {
+    for (const listener of locationListeners) listener();
+  });
 }
 
 /**
  * Wraps pushState and replaceState once for the page, as TikTok's script does. The wrappers stay,
- * since Next.js and others wrap them in turn and restoring would drop theirs. Without a TikTokPixel
- * holding the pixel they send nothing.
+ * since Next.js and others wrap them in turn and restoring would drop theirs. With no TikTokPixel
+ * listening they do nothing.
  */
 function watchHistory(): void {
   const w = window as HookWindow;
   const installed = HISTORY_HOOK in w;
-  w[HISTORY_HOOK] = onLocationChange;
+  w[HISTORY_HOOK] = notifyLocation;
   if (installed) return;
   for (const method of ["pushState", "replaceState"] as const) {
     const original = window.history[method];
@@ -208,8 +215,27 @@ function watchHistory(): void {
   }
 }
 
+/** Subscribes to changes of the page's URL, for `useSyncExternalStore`. */
+export function subscribeTikTokLocation(listener: () => void): () => void {
+  if (locationListeners.size === 0) {
+    watchHistory();
+    window.addEventListener("popstate", notifyLocation);
+  }
+  locationListeners.add(listener);
+  return () => {
+    locationListeners.delete(listener);
+    if (locationListeners.size === 0) window.removeEventListener("popstate", notifyLocation);
+  };
+}
+
+/** The page's URL now. */
+export const tikTokLocation = (): string => window.location.href;
+
+/** No URL on the server, so the first page view waits for the browser. */
+export const tikTokServerLocation = (): string => "";
+
 /** Sends the page view of a new URL while a TikTokPixel holds a pixel app-kit loaded. */
-function trackTikTokNavigation(): void {
+export function trackTikTokNavigation(): void {
   const state = pageState();
   if (!state?.tracksNavigation || state.pageHref === window.location.href) return;
   if (send("page")) state.pageHref = window.location.href;
@@ -268,9 +294,7 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
   const resumed = !state.granted;
   state.granted = true;
   state.revoked = false;
-  if (state.holders === 0) window.addEventListener("popstate", onLocationChange);
   state.holders++;
-  if (state.tracksNavigation) watchHistory();
   if (resumed && state.pageHref !== window.location.href && send("page")) state.pageHref = window.location.href;
   const held = state;
   const generation = held.generation;
@@ -285,7 +309,6 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
     // start again first.
     queueMicrotask(() => {
       if (held.holders > 0 || !held.granted) return;
-      window.removeEventListener("popstate", onLocationChange);
       held.granted = false;
       held.heldDecidedAt = getStoredConsent().record?.decidedAt ?? "";
       call(ttq, "holdConsent");
@@ -321,7 +344,6 @@ export function stopTikTokPixel(): void {
   clearTikTokPixelCookies();
   const ttq = pageTtq();
   if (!ttq) return;
-  window.removeEventListener("popstate", onLocationChange);
   const state = states.get(ttq);
   if (!state?.revoked) call(ttq, "revokeConsent");
   if (state) {
