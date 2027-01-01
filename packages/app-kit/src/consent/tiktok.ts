@@ -57,8 +57,8 @@ interface TikTokPixelState {
    */
   tracksNavigation: boolean;
   /**
-   * The URL of the last page view sent, so a URL is counted once, also by a remount that comes back
-   * to it. A stop or a revoke clears it, so the next grant counts its page again.
+   * The URL of the last page view sent. TikTok's script drops a page view of that URL until another
+   * URL has been counted, so it is not sent again from here either.
    */
   pageHref?: string | undefined;
 }
@@ -217,8 +217,10 @@ function trackTikTokNavigation(): void {
 
 /**
  * Loads the pixel and starts it for `pixelId`. Call it only once the visitor has consented. The pixel
- * holds consent before it loads and is granted here. The first start, and the first after a stop,
- * sends a page view for the page it happens on. Returns a function that lets go of this start, such
+ * holds consent before it loads and is granted here. The first start sends a page view for its page,
+ * and so does a later start on another URL than the last one counted. TikTok counts a URL once until
+ * another URL has been counted. So a return to that URL from a route without a TikTokPixel, or a new
+ * accept on it after a withdrawal, sends no page view. Returns a function that lets go of this start, such
  * as when the mount goes away, or undefined when the pixel already runs with another ID or other
  * rules. Once every start is let go, no event is sent.
  */
@@ -260,7 +262,6 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
   // them before the grant. A remount under the same choice keeps them.
   if (state.heldDecidedAt !== undefined && getStoredConsent().record?.decidedAt !== state.heldDecidedAt) {
     call(ttq, "revokeConsent");
-    state.pageHref = undefined;
   }
   state.heldDecidedAt = undefined;
   call(ttq, "grantConsent");
@@ -270,7 +271,6 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
   if (state.holders === 0) window.addEventListener("popstate", onLocationChange);
   state.holders++;
   if (state.tracksNavigation) watchHistory();
-  // A remount on the URL the last mount left was counted already.
   if (resumed && state.pageHref !== window.location.href && send("page")) state.pageHref = window.location.href;
   const held = state;
   const generation = held.generation;
@@ -328,7 +328,6 @@ export function stopTikTokPixel(): void {
     state.revoked = true;
     state.granted = false;
     state.heldDecidedAt = undefined;
-    state.pageHref = undefined;
     state.holders = 0;
     state.generation++;
   }

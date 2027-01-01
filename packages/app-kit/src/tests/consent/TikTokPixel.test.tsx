@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import userEvent from "@testing-library/user-event";
-import { StrictMode } from "react";
+import { startTransition, StrictMode, useInsertionEffect, useLayoutEffect } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -213,6 +213,37 @@ describe("TikTokPixel", () => {
     expect(sent).toEqual(["/", "/products", "/back"]);
   });
 
+  it("sends no page view for a route without a TikTokPixel that a Link opens", () => {
+    // Next.js pushes the new URL in an insertion effect while it commits the route. React runs the
+    // passive effects of a transition only after the browser has painted, and a timer can run
+    // before them. A layout effect in the same commit stands in for that timer.
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const Route = ({ path }: { path: string }) => {
+        useInsertionEffect(() => {
+          if (window.location.pathname !== path) window.history.pushState({ __NA: true }, "", path);
+        }, [path]);
+        useLayoutEffect(() => {
+          vi.runOnlyPendingTimers();
+        }, [path]);
+        return path === "/a" ? <TikTokPixel pixelId={ID} /> : null;
+      };
+      window.history.replaceState(null, "", "/a");
+      navigation.pathname = "/a";
+      setConsent({ marketing: true });
+      const { rerender } = render(<Route path="/a" />);
+      expect(pages()).toHaveLength(1);
+
+      navigation.pathname = "/x";
+      act(() => startTransition(() => rerender(<Route path="/x" />)));
+      expect(window.location.pathname).toBe("/x");
+      act(() => vi.runOnlyPendingTimers());
+      expect(pages()).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("revokes on withdrawal, sends nothing more, and clears TikTok's cookies", async () => {
     setConsent({ marketing: true });
     const { rerender } = render(<App />);
@@ -281,14 +312,20 @@ describe("TikTokPixel", () => {
     expect(scripts()).toHaveLength(0);
   });
 
-  it("grants again on a new accept without a second script or load, and counts the page it happens on", () => {
+  it("grants again on a new accept without a second script or load, and counts a page it has not counted", () => {
     setConsent({ marketing: true });
-    render(<App />);
+    const { rerender } = render(<App />);
     act(() => setConsent({ marketing: false }));
     act(() => setConsent({ marketing: true }));
 
     expect(scripts()).toHaveLength(1);
     expect(consentCalls()).toEqual(["holdConsent", "grantConsent", "revokeConsent", "grantConsent"]);
+    expect(pages()).toHaveLength(1);
+
+    act(() => setConsent({ marketing: false }));
+    navigate("/products");
+    rerender(<App />);
+    act(() => setConsent({ marketing: true }));
     expect(pages()).toHaveLength(2);
   });
 
@@ -363,7 +400,6 @@ describe("TikTokPixel", () => {
 
     render(<TikTokPixel pixelId={ID} />);
     expect(consentCalls()).toEqual(["holdConsent", "grantConsent", "holdConsent", "revokeConsent", "grantConsent"]);
-    expect(calls().slice(-2)).toEqual([["grantConsent"], ["page"]]);
   });
 
   it("revokes a held pixel when the choice expires with nothing mounted and is rechecked", async () => {
@@ -398,7 +434,7 @@ describe("TikTokPixel", () => {
 
       render(<TikTokPixel pixelId={ID} maxAgeDays={1} />);
       expect(consentCalls()).toEqual(["holdConsent", "grantConsent", "holdConsent", "revokeConsent", "grantConsent"]);
-      expect(calls().slice(-3)).toEqual([["revokeConsent"], ["grantConsent"], ["page"]]);
+      expect(calls().slice(-2)).toEqual([["revokeConsent"], ["grantConsent"]]);
     } finally {
       vi.useRealTimers();
     }

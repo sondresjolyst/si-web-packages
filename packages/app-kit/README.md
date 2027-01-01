@@ -2252,8 +2252,10 @@ marketing consent is true, it adds TikTok's base code with `holdConsent`, `revok
 `grantConsent`, calls `ttq.holdConsent()` and then `ttq.load(pixelId, { historyObserver: false })`,
 then `ttq.grantConsent()`, and sends `ttq.page()` for the page. With TikTok's history tracking off,
 it sends `ttq.page()` itself whenever the URL changes, its query and hash included, through
-`pushState`, `replaceState` or Back and Forward, while a `TikTokPixel` is mounted. Each URL counts
-once, so a remount on the URL the last mount left sends no second page view. No page view from a
+`pushState`, `replaceState` or Back and Forward, while a `TikTokPixel` is mounted. TikTok counts a
+URL once until another URL has been counted. So a remount on the URL the last mount left, a return
+to that URL from a route without a `TikTokPixel`, and a new accept on it after a withdrawal send no
+page view. No page view from a
 time without a mounted `TikTokPixel` is held and sent later. A pixel the page loaded itself, before
 `TikTokPixel` started, keeps TikTok's own history tracking, so its page views from such a time are
 still held and sent on the next grant. On withdrawal it calls `ttq.revokeConsent()` once
