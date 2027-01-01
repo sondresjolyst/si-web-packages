@@ -176,7 +176,7 @@ describe("ConsentBanner", () => {
 
   it("is fixed to the bottom of the screen by default", () => {
     render(<ConsentBanner enabled cookiesHref="/cookies" />);
-    expect(banner()).toHaveClass("fixed", "bottom-0", "p-4");
+    expect(banner()).toHaveClass("fixed", "bottom-0", "p-[16px]");
   });
 
   it("sits in the flow of its parent when inline, and its buttons work inside a parent that passes clicks through", async () => {
