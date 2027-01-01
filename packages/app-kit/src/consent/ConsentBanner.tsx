@@ -45,14 +45,21 @@ export interface ConsentBannerProps {
 }
 
 // The card takes pointer events back, so the banner works inside a parent that passes clicks through.
+// Narrow screens keep px padding, so large text gets the width instead of the padding around it.
 const PLACEMENT = {
-  fixed: "pointer-events-none fixed inset-x-0 bottom-0 z-40 p-4 focus:outline-hidden sm:p-6",
+  fixed: "pointer-events-none fixed inset-x-0 bottom-0 z-40 p-[16px] focus:outline-hidden sm:p-6",
   inline: "pointer-events-none w-full focus:outline-hidden",
+} as const;
+
+// Fixed, a card taller than the screen scrolls inside itself, so the title never goes above the top.
+const CARD_HEIGHT = {
+  fixed: "max-h-[calc(100dvh-32px)] overflow-y-auto overscroll-contain sm:max-h-[calc(100dvh-3rem)]",
+  inline: "",
 } as const;
 
 // Both buttons share one class, so neither choice looks like the expected one.
 const button =
-  "min-h-11 w-full min-w-0 rounded-button border border-button-secondary-border px-4 py-2.5 text-sm font-semibold text-button-secondary-text " +
+  "min-h-11 w-full rounded-button border border-button-secondary-border px-4 py-2.5 text-sm font-semibold text-button-secondary-text " +
   "hover:bg-button-secondary-hover-bg focus:outline-hidden focus-visible:ring-(length:--input-focus-ring-width) " +
   "focus-visible:ring-input-focus-ring focus-visible:ring-offset-2";
 
@@ -120,7 +127,12 @@ export function ConsentBanner({
       tabIndex={-1}
       className={cx(PLACEMENT[placement] ?? PLACEMENT.fixed, className)}
     >
-      <div className="pointer-events-auto mx-auto max-w-2xl wrap-break-word rounded-dialog border border-button-secondary-border bg-dialog-bg p-5 shadow-xl">
+      <div
+        className={cx(
+          "pointer-events-auto mx-auto max-w-2xl wrap-break-word hyphens-auto rounded-dialog border border-button-secondary-border bg-dialog-bg p-[20px] shadow-xl sm:p-5",
+          CARD_HEIGHT[placement] ?? CARD_HEIGHT.fixed,
+        )}
+      >
         <div className="flex items-start justify-between gap-4">
           <h2 id={headingId} className="min-w-0 text-base font-bold text-dialog-title">
             {text.title}
