@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { getConsent, recheckConsent } from "./consentStore";
 import { isValidTikTokPixelId, startTikTokPixel, stopTikTokPixel, tikTokPageRules } from "./tiktok";
 import { useConsent } from "./useConsent";
@@ -18,10 +18,12 @@ export interface TikTokPixelProps {
 
 /**
  * Loads the TikTok Pixel once the visitor accepts marketing, and sends a page view for the page where
- * it starts. The pixel counts later client navigations itself. Before consent, nothing from TikTok is
- * loaded. On withdrawal it removes the pixel's cookies and revokes consent in the pixel. TikTok's
- * script then sends one notice of the revoke, and nothing more. When the last TikTokPixel goes away,
- * it holds consent in the pixel and keeps the cookies. It renders nothing.
+ * it starts and for each later change of the URL, its query or hash included, while it is mounted.
+ * Before consent, nothing from TikTok is loaded. On withdrawal it removes the pixel's cookies and
+ * revokes consent in the pixel. TikTok's script then sends one notice of the revoke, and nothing
+ * more. When the last TikTokPixel goes away, it holds consent in the pixel and keeps the cookies.
+ * TikTok counts a URL once until another URL has been counted, so coming back to the last counted URL
+ * sends no page view. It renders nothing.
  */
 export function TikTokPixel({ pixelId, noticeVersion, maxAgeDays }: TikTokPixelProps) {
   const consent = useConsent({ noticeVersion, maxAgeDays });
@@ -41,7 +43,9 @@ export function TikTokPixel({ pixelId, noticeVersion, maxAgeDays }: TikTokPixelP
     if (!getConsent(tikTokPageRules() ?? { noticeVersion, maxAgeDays }).marketing) stopTikTokPixel();
   }, [id, consent, noticeVersion, maxAgeDays]);
 
-  useEffect(() => {
+  // A layout effect lets go within the commit that leaves the route. Next.js changes the URL in that
+  // commit, and a passive cleanup would run after the page view of a route without a TikTokPixel.
+  useLayoutEffect(() => {
     if (!id || !ready || !marketing) return;
     // The first start's ID and rules hold for the page, so a mount that disagrees does not start. On
     // unmount, a cleared ID, or a change of rules, this mount lets go, so no event is sent for it.

@@ -2249,13 +2249,21 @@ to the banner, so it asks whenever the app uses any of them.
 It uses TikTok's
 [consent mode](https://business-api.tiktok.com/portal/docs/pixel-cookie-consent-mode/v1.3). Once
 marketing consent is true, it adds TikTok's base code with `holdConsent`, `revokeConsent` and
-`grantConsent`, calls `ttq.holdConsent()` and then `ttq.load(pixelId)`, then `ttq.grantConsent()`,
-and sends `ttq.page()` for the page. The pixel counts later client navigations itself, so the page
-view is sent once per start, as with `MetaPixel`. On withdrawal it calls `ttq.revokeConsent()` once
+`grantConsent`, calls `ttq.holdConsent()` and then `ttq.load(pixelId, { historyObserver: false })`,
+then `ttq.grantConsent()`, and sends `ttq.page()` for the page. With TikTok's history tracking off,
+it sends `ttq.page()` itself whenever the URL changes, its query and hash included, through
+`pushState`, `replaceState` or Back and Forward, while a `TikTokPixel` is mounted. TikTok counts a
+URL once until another URL has been counted. So a remount on the URL the last mount left, a return
+to that URL from a route without a `TikTokPixel`, and a new accept on it after a withdrawal send no
+page view. No page view from a
+time without a mounted `TikTokPixel` is held and sent later. A pixel the page loaded itself, before
+`TikTokPixel` started, keeps TikTok's own history tracking, so its page views from such a time are
+still held and sent on the next grant. On withdrawal it calls `ttq.revokeConsent()` once
 and removes the `_ttp`, `_tt_enable_cookie`, `ttclid` and `ttcsid` cookies and each `ttcsid_` cookie,
 on the host and its parent domains. TikTok's script then sends one notice of the revoke to TikTok,
 and nothing more. When the last `TikTokPixel` goes away while consent holds, it calls
-`ttq.holdConsent()`, not `revokeConsent`, and keeps the cookies. The next start grants again. An app
+`ttq.holdConsent()`, not `revokeConsent`, and keeps the cookies, since TikTok deletes data it
+collected from a visitor who revokes. The next start grants again. An app
 that drops the pixel calls `clearTikTokPixelCookies()` to remove them, after the `TikTokPixel` has
 unmounted, since a running pixel sets them again. It removes every `ttcsid_` cookie on the domain,
 also those of another pixel.
