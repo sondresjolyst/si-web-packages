@@ -52,12 +52,54 @@ function setTikTokCookies() {
   document.cookie = "own=1; path=/";
 }
 
+function navigate(path: string) {
+  window.history.pushState(null, "", path);
+  navigation.pathname = path;
+}
+
+/**
+ * Stands in for events.js once it has loaded. As TikTok's script does, a hold queues events, a grant
+ * sends the queue, a revoke drops it, and a URL change is a page view unless the pixel was loaded with
+ * `historyObserver: false`. Returns the paths of the page views sent to TikTok.
+ */
+function loadFakeSdk(): string[] {
+  const ttq = ttWindow().ttq!;
+  const sent: string[] = [];
+  const queue: string[] = [];
+  let mode = "unknown";
+  const report = () => {
+    if (mode === "hold") queue.push(window.location.pathname);
+    else if (mode !== "revoke") sent.push(window.location.pathname);
+  };
+  const run = (method: unknown) => {
+    if (method === "holdConsent") mode = "hold";
+    if (method === "revokeConsent") {
+      mode = "revoke";
+      queue.length = 0;
+    }
+    if (method === "grantConsent") {
+      mode = "grant";
+      sent.push(...queue.splice(0));
+    }
+    if (method === "page") report();
+  };
+  for (const [method] of calls()) run(method);
+  for (const method of ["holdConsent", "revokeConsent", "grantConsent", "page"]) ttq[method] = () => run(method);
+  const pushState = window.history.pushState.bind(window.history);
+  vi.spyOn(window.history, "pushState").mockImplementation((...args) => {
+    pushState(...args);
+    if ((ttq._o?.[ID] as { historyObserver?: boolean } | undefined)?.historyObserver !== false) report();
+  });
+  return sent;
+}
+
 beforeEach(() => {
   window.localStorage.clear();
   resetConsentStore();
   delete ttWindow().ttq;
   delete ttWindow().TiktokAnalyticsObject;
   for (const script of document.querySelectorAll("script")) script.remove();
+  window.history.replaceState(null, "", "/");
   navigation.pathname = "/";
   for (const name of COOKIES) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
 });
@@ -99,7 +141,7 @@ describe("TikTokPixel", () => {
     expect(calls()).toEqual([["holdConsent"], ["grantConsent"], ["page"]]);
     expect(ttWindow().TiktokAnalyticsObject).toBe("ttq");
     expect(ttWindow().ttq!._i![ID]!._u).toBe(TIKTOK_PIXEL_SCRIPT_SRC);
-    expect(ttWindow().ttq!._o![ID]).toEqual({});
+    expect(ttWindow().ttq!._o![ID]).toEqual({ historyObserver: false });
     expect(ttWindow().ttq!.methods).toEqual(expect.arrayContaining(["holdConsent", "revokeConsent", "grantConsent"]));
   });
 
@@ -123,15 +165,39 @@ describe("TikTokPixel", () => {
     expect(pages()).toHaveLength(1);
   });
 
-  it("sends no page view of its own on a client navigation", () => {
+  it("sends one page view per client navigation, also with two mounts", () => {
     setConsent({ marketing: true });
-    const { rerender } = render(<App />);
-    navigation.pathname = "/products";
-    rerender(<App />);
-    navigation.pathname = "/checkout";
-    rerender(<App />);
-    expect(pages()).toHaveLength(1);
+    const Two = () => (
+      <>
+        <App />
+        <TikTokPixel pixelId={ID} />
+      </>
+    );
+    const { rerender } = render(<Two />);
+    navigate("/products");
+    rerender(<Two />);
+    navigate("/checkout");
+    rerender(<Two />);
+    expect(pages()).toHaveLength(3);
     expect(scripts()).toHaveLength(1);
+  });
+
+  it("never sends page views from while no TikTokPixel was mounted, after a remount", async () => {
+    setConsent({ marketing: true });
+    const Page = ({ pixel }: { pixel: boolean }) => (pixel ? <TikTokPixel pixelId={ID} /> : null);
+    const { rerender } = render(<Page pixel />);
+    const sent = loadFakeSdk();
+    navigate("/products");
+    rerender(<Page pixel />);
+
+    rerender(<Page pixel={false} />);
+    await act(async () => {});
+    navigate("/no-pixel");
+    rerender(<Page pixel={false} />);
+
+    navigate("/back");
+    rerender(<Page pixel />);
+    expect(sent).toEqual(["/", "/products", "/back"]);
   });
 
   it("revokes on withdrawal, sends nothing more, and clears TikTok's cookies", async () => {

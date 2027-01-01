@@ -51,6 +51,13 @@ interface TikTokPixelState {
    * start under another choice drops the held queue first.
    */
   heldDecidedAt?: string | undefined;
+  /**
+   * Whether this module loaded the pixel with TikTok's history tracking off, so TikTokPixel sends the
+   * page view of each client navigation. A pixel the page loaded before keeps TikTok's own tracking.
+   */
+  tracksNavigation: boolean;
+  /** The URL of the last page view sent, so several mounts count a navigation once. */
+  pageHref?: string | undefined;
 }
 
 const states = new WeakMap<Ttq, TikTokPixelState>();
@@ -186,17 +193,29 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
   let state = states.get(ttq);
   if (!state) {
     const { noticeVersion, maxAgeDays } = options;
-    state = { pixelId, options: { noticeVersion, maxAgeDays }, holders: 0, generation: 0, granted: false, revoked: false };
+    const loaded = Boolean(ttq._i?.[pixelId]);
+    state = {
+      pixelId,
+      options: { noticeVersion, maxAgeDays },
+      holders: 0,
+      generation: 0,
+      granted: false,
+      revoked: false,
+      tracksNavigation: !loaded,
+    };
     states.set(ttq, state);
     // Consent mode: events wait in the pixel until consent is granted or revoked.
     call(ttq, "holdConsent");
-    // No options in load and no user data from here. TikTok's automatic events and Automatic Advanced
-    // Matching are switched on or off in TikTok Events Manager, not in code. The script turns on what
-    // the server says, so the cookie page has to describe them, or the owner turns them off there.
-    if (!ttq._i?.[pixelId]) ttq.load(pixelId);
+    // TikTok's history tracking counts every URL change, also while no TikTokPixel is mounted and the
+    // pixel is held, and a later grant would send those page views. With it off, only a mounted
+    // TikTokPixel counts navigations. No user data from here. TikTok's automatic events and Automatic
+    // Advanced Matching are switched on or off in TikTok Events Manager, not in code. The script turns
+    // on what the server says, so the cookie page has to describe them, or the owner turns them off
+    // there.
+    if (!loaded) ttq.load(pixelId, { historyObserver: false });
   }
-  // A held pixel cached page views since the hold. If the visitor chose again since then, such as
-  // after the old choice expired unnoticed, those views fall outside this choice, so a revoke drops
+  // A held pixel cached events since the hold. If the visitor chose again since then, such as
+  // after the old choice expired unnoticed, those events fall outside this choice, so a revoke drops
   // them before the grant. A remount under the same choice keeps them.
   if (state.heldDecidedAt !== undefined && getStoredConsent().record?.decidedAt !== state.heldDecidedAt) {
     call(ttq, "revokeConsent");
@@ -207,8 +226,7 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
   state.granted = true;
   state.revoked = false;
   state.holders++;
-  // The pixel counts later client navigations itself, so only the page of a start is tracked here.
-  if (resumed) send("page");
+  if (resumed && send("page")) state.pageHref = window.location.href;
   const held = state;
   const generation = held.generation;
   let released = false;
@@ -227,6 +245,16 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
       call(ttq, "holdConsent");
     });
   };
+}
+
+/**
+ * Sends the page view of a client navigation while a TikTokPixel runs the pixel. It does nothing for
+ * a URL already counted, or for a pixel that counts navigations itself.
+ */
+export function trackTikTokNavigation(): void {
+  const state = pageState();
+  if (!state?.tracksNavigation || state.pageHref === window.location.href) return;
+  if (send("page")) state.pageHref = window.location.href;
 }
 
 /** The pixel's first-party cookies with a fixed name. Each `ttcsid_` cookie is found by its name. */

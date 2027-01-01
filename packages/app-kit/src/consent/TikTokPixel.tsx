@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { getConsent, recheckConsent } from "./consentStore";
-import { isValidTikTokPixelId, startTikTokPixel, stopTikTokPixel, tikTokPageRules } from "./tiktok";
+import { isValidTikTokPixelId, startTikTokPixel, stopTikTokPixel, tikTokPageRules, trackTikTokNavigation } from "./tiktok";
 import { useConsent } from "./useConsent";
 
 /** Props for `TikTokPixel`. */
@@ -18,10 +18,10 @@ export interface TikTokPixelProps {
 
 /**
  * Loads the TikTok Pixel once the visitor accepts marketing, and sends a page view for the page where
- * it starts. The pixel counts later client navigations itself. Before consent, nothing from TikTok is
- * loaded. On withdrawal it removes the pixel's cookies and revokes consent in the pixel. TikTok's
- * script then sends one notice of the revoke, and nothing more. When the last TikTokPixel goes away,
- * it holds consent in the pixel and keeps the cookies. It renders nothing.
+ * it starts, and for each later client navigation while it is mounted. Before consent, nothing from
+ * TikTok is loaded. On withdrawal it removes the pixel's cookies and revokes consent in the pixel.
+ * TikTok's script then sends one notice of the revoke, and nothing more. When the last TikTokPixel
+ * goes away, it holds consent in the pixel and keeps the cookies. It renders nothing.
  */
 export function TikTokPixel({ pixelId, noticeVersion, maxAgeDays }: TikTokPixelProps) {
   const consent = useConsent({ noticeVersion, maxAgeDays });
@@ -29,9 +29,10 @@ export function TikTokPixel({ pixelId, noticeVersion, maxAgeDays }: TikTokPixelP
   const pathname = usePathname();
   const id = isValidTikTokPixelId(pixelId) ? pixelId : null;
 
-  // A choice can grow too old in an open tab. Each navigation checks it again.
+  // A choice can grow too old in an open tab. Each navigation checks it again before it is counted.
   useEffect(() => {
     recheckConsent();
+    trackTikTokNavigation();
   }, [pathname]);
 
   useEffect(() => {
