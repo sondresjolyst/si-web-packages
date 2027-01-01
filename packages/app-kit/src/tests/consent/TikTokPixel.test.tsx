@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import userEvent from "@testing-library/user-event";
-import { startTransition, StrictMode, useInsertionEffect, useLayoutEffect } from "react";
+import { Activity, startTransition, StrictMode, Suspense, use, useInsertionEffect, useLayoutEffect } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -213,35 +213,151 @@ describe("TikTokPixel", () => {
     expect(sent).toEqual(["/", "/products", "/back"]);
   });
 
-  it("sends no page view for a route without a TikTokPixel that a Link opens", () => {
-    // Next.js pushes the new URL in an insertion effect while it commits the route. React runs the
-    // passive effects of a transition only after the browser has painted, and a timer can run
-    // before them. A layout effect in the same commit stands in for that timer.
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    try {
-      const Route = ({ path }: { path: string }) => {
-        useInsertionEffect(() => {
-          if (window.location.pathname !== path) window.history.pushState({ __NA: true }, "", path);
-        }, [path]);
-        useLayoutEffect(() => {
-          vi.runOnlyPendingTimers();
-        }, [path]);
-        return path === "/a" ? <TikTokPixel pixelId={ID} /> : null;
-      };
-      window.history.replaceState(null, "", "/a");
-      navigation.pathname = "/a";
-      setConsent({ marketing: true });
-      const { rerender } = render(<Route path="/a" />);
-      expect(pages()).toHaveLength(1);
+  it("sends one page view, for the cleaned URL, when a page after it cleans the URL in a layout effect", async () => {
+    const hrefs: string[] = [];
+    const ttq = [] as unknown as Ttq;
+    ttq.page = () => hrefs.push(window.location.href);
+    ttWindow().ttq = ttq;
+    const CleanAddress = () => {
+      useLayoutEffect(() => {
+        window.history.replaceState(null, "", "/order");
+      }, []);
+      return null;
+    };
+    window.history.replaceState(null, "", "/order?token=secret");
+    navigation.pathname = "/order";
+    setConsent({ marketing: true });
+    render(
+      <>
+        <TikTokPixel pixelId={ID} />
+        <CleanAddress />
+      </>,
+    );
+    await settle();
+    expect(hrefs).toEqual([`${window.location.origin}/order`]);
+  });
 
-      navigation.pathname = "/x";
-      act(() => startTransition(() => rerender(<Route path="/x" />)));
-      expect(window.location.pathname).toBe("/x");
-      act(() => vi.runOnlyPendingTimers());
-      expect(pages()).toHaveLength(1);
-    } finally {
-      vi.useRealTimers();
-    }
+  it("sends no page view for a route without a TikTokPixel that a Link opens", async () => {
+    // Next.js pushes the new URL in an insertion effect while it commits the route, before React
+    // runs the passive effects of a transition, which wait until the browser has painted.
+    const error = vi.spyOn(console, "error");
+    const Route = ({ path }: { path: string }) => {
+      useInsertionEffect(() => {
+        if (window.location.pathname !== path) window.history.pushState({ __NA: true }, "", path);
+      }, [path]);
+      return path === "/a" ? <TikTokPixel pixelId={ID} /> : null;
+    };
+    window.history.replaceState(null, "", "/a");
+    navigation.pathname = "/a";
+    setConsent({ marketing: true });
+    const { rerender } = render(<Route path="/a" />);
+    expect(pages()).toHaveLength(1);
+
+    navigation.pathname = "/x";
+    act(() => startTransition(() => rerender(<Route path="/x" />)));
+    expect(window.location.pathname).toBe("/x");
+    await settle();
+    expect(pages()).toHaveLength(1);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("counts a Link navigation once for a TikTokPixel that stays, with no React error", async () => {
+    const error = vi.spyOn(console, "error");
+    const Layout = ({ path }: { path: string }) => {
+      useInsertionEffect(() => {
+        if (window.location.pathname !== path) window.history.pushState({ __NA: true }, "", path);
+      }, [path]);
+      return <TikTokPixel pixelId={ID} />;
+    };
+    window.history.replaceState(null, "", "/a");
+    navigation.pathname = "/a";
+    setConsent({ marketing: true });
+    const { rerender } = render(<Layout path="/a" />);
+    await settle();
+    navigation.pathname = "/b";
+    act(() => startTransition(() => rerender(<Layout path="/b" />)));
+    await settle();
+    expect(pages()).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("keeps counting navigations after a Suspense boundary hides and shows it again", async () => {
+    setConsent({ marketing: true });
+    let resolve!: () => void;
+    const loading = new Promise<void>(done => (resolve = done));
+    const Content = ({ wait }: { wait: boolean }) => {
+      if (wait) use(loading);
+      return null;
+    };
+    const Tree = ({ wait }: { wait: boolean }) => (
+      <Suspense fallback={null}>
+        <TikTokPixel pixelId={ID} />
+        <Content wait={wait} />
+      </Suspense>
+    );
+    const { rerender } = render(<Tree wait={false} />);
+    await settle();
+    act(() => rerender(<Tree wait />));
+    await settle();
+    await act(async () => {
+      resolve();
+      await loading;
+    });
+    rerender(<Tree wait={false} />);
+    await settle();
+    expect(trackTikTok("Lead")).toBe(true);
+    navigate("/products");
+    await settle();
+    expect(pages()).toHaveLength(2);
+  });
+
+  it("lets go while an Activity hides it, and counts the new URL when it shows again", async () => {
+    setConsent({ marketing: true });
+    const Tree = ({ mode }: { mode: "visible" | "hidden" }) => (
+      <Activity mode={mode}>
+        <TikTokPixel pixelId={ID} />
+      </Activity>
+    );
+    const { rerender } = render(<Tree mode="visible" />);
+    await settle();
+    act(() => rerender(<Tree mode="hidden" />));
+    await settle();
+    expect(trackTikTok("Lead")).toBe(false);
+    navigate("/products");
+    await settle();
+    expect(pages()).toHaveLength(1);
+
+    act(() => rerender(<Tree mode="visible" />));
+    await settle();
+    expect(trackTikTok("Lead")).toBe(true);
+    expect(pages()).toHaveLength(2);
+  });
+
+  it("counts each URL once with two TikTokPixels under StrictMode, and stops when both are gone", async () => {
+    setConsent({ marketing: true });
+    const Tree = ({ a, b }: { a: boolean; b: boolean }) => (
+      <StrictMode>
+        {a && <TikTokPixel pixelId={ID} />}
+        {b && <TikTokPixel pixelId={ID} />}
+      </StrictMode>
+    );
+    const { rerender, unmount } = render(<Tree a b />);
+    await settle();
+    expect(pages()).toHaveLength(1);
+    navigate("/products");
+    await settle();
+    expect(pages()).toHaveLength(2);
+    act(() => rerender(<Tree a={false} b />));
+    await settle();
+    navigate("/checkout");
+    await settle();
+    expect(pages()).toHaveLength(3);
+    unmount();
+    await settle();
+    expect(trackTikTok("Lead")).toBe(false);
+    navigate("/done");
+    await settle();
+    expect(pages()).toHaveLength(3);
   });
 
   it("revokes on withdrawal, sends nothing more, and clears TikTok's cookies", async () => {
