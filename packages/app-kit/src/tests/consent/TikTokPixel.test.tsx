@@ -238,34 +238,24 @@ describe("TikTokPixel", () => {
   });
 
   it("sends no page view for a route without a TikTokPixel that a Link opens", async () => {
-    // Next.js pushes the new URL in an insertion effect while it commits the route, and React runs
-    // the passive effects of a transition only after the browser has painted. The news of the URL can
-    // come before them, which a layout effect in the same commit stands in for.
+    // Next.js pushes the new URL in an insertion effect while it commits the route, before React
+    // runs the passive effects of a transition, which wait until the browser has painted.
     const error = vi.spyOn(console, "error");
-    vi.useFakeTimers({ toFake: ["queueMicrotask"] });
-    try {
-      const Route = ({ path }: { path: string }) => {
-        useInsertionEffect(() => {
-          if (window.location.pathname !== path) window.history.pushState({ __NA: true }, "", path);
-        }, [path]);
-        useLayoutEffect(() => {
-          vi.runAllTicks();
-        }, [path]);
-        return path === "/a" ? <TikTokPixel pixelId={ID} /> : null;
-      };
-      window.history.replaceState(null, "", "/a");
-      navigation.pathname = "/a";
-      setConsent({ marketing: true });
-      const { rerender } = render(<Route path="/a" />);
-      expect(pages()).toHaveLength(1);
+    const Route = ({ path }: { path: string }) => {
+      useInsertionEffect(() => {
+        if (window.location.pathname !== path) window.history.pushState({ __NA: true }, "", path);
+      }, [path]);
+      return path === "/a" ? <TikTokPixel pixelId={ID} /> : null;
+    };
+    window.history.replaceState(null, "", "/a");
+    navigation.pathname = "/a";
+    setConsent({ marketing: true });
+    const { rerender } = render(<Route path="/a" />);
+    expect(pages()).toHaveLength(1);
 
-      navigation.pathname = "/x";
-      act(() => startTransition(() => rerender(<Route path="/x" />)));
-      expect(window.location.pathname).toBe("/x");
-      act(() => vi.runAllTicks());
-    } finally {
-      vi.useRealTimers();
-    }
+    navigation.pathname = "/x";
+    act(() => startTransition(() => rerender(<Route path="/x" />)));
+    expect(window.location.pathname).toBe("/x");
     await settle();
     expect(pages()).toHaveLength(1);
     expect(error).not.toHaveBeenCalled();

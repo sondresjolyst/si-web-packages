@@ -186,14 +186,8 @@ type HookWindow = Window & { [HISTORY_HOOK]?: () => void };
 
 const locationListeners = new Set<() => void>();
 
-/**
- * Tells each TikTokPixel that the URL has changed. Next.js changes the URL while React commits a
- * route, when React takes no updates, so the news waits for a microtask.
- */
 function notifyLocation(): void {
-  queueMicrotask(() => {
-    for (const listener of locationListeners) listener();
-  });
+  for (const listener of locationListeners) listener();
 }
 
 /**
