@@ -32,7 +32,8 @@ export interface TikTokPixelProps {
  * revokes consent in the pixel. TikTok's script then sends one notice of the revoke, and nothing
  * more. When the last TikTokPixel goes away, it holds consent in the pixel and keeps the cookies.
  * TikTok counts a URL once until another URL has been counted, so coming back to the last counted URL
- * sends no page view. It renders nothing.
+ * sends no page view. A page that removes something from the URL does it in a layout effect or
+ * earlier, or the URL with it reaches TikTok first. It renders nothing.
  */
 export function TikTokPixel({ pixelId, noticeVersion, maxAgeDays }: TikTokPixelProps) {
   const consent = useConsent({ noticeVersion, maxAgeDays });

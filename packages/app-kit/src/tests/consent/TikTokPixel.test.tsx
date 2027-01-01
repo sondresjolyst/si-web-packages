@@ -261,6 +261,26 @@ describe("TikTokPixel", () => {
     expect(error).not.toHaveBeenCalled();
   });
 
+  it("counts a Link navigation once for a TikTokPixel that stays, with no React error", async () => {
+    const error = vi.spyOn(console, "error");
+    const Layout = ({ path }: { path: string }) => {
+      useInsertionEffect(() => {
+        if (window.location.pathname !== path) window.history.pushState({ __NA: true }, "", path);
+      }, [path]);
+      return <TikTokPixel pixelId={ID} />;
+    };
+    window.history.replaceState(null, "", "/a");
+    navigation.pathname = "/a";
+    setConsent({ marketing: true });
+    const { rerender } = render(<Layout path="/a" />);
+    await settle();
+    navigation.pathname = "/b";
+    act(() => startTransition(() => rerender(<Layout path="/b" />)));
+    await settle();
+    expect(pages()).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+  });
+
   it("keeps counting navigations after a Suspense boundary hides and shows it again", async () => {
     setConsent({ marketing: true });
     let resolve!: () => void;

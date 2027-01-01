@@ -186,14 +186,20 @@ type HookWindow = Window & { [HISTORY_HOOK]?: () => void };
 
 const locationListeners = new Set<() => void>();
 
+/**
+ * Next.js changes the URL from an insertion effect, where React takes no updates, so each
+ * TikTokPixel hears of it after the commit.
+ */
 function notifyLocation(): void {
-  for (const listener of locationListeners) listener();
+  queueMicrotask(() => {
+    for (const listener of locationListeners) listener();
+  });
 }
 
 /**
- * Wraps pushState and replaceState once for the page, as TikTok's script does. The wrappers stay,
- * since Next.js and others wrap them in turn and restoring would drop theirs. With no TikTokPixel
- * listening they do nothing.
+ * Wraps pushState and replaceState once for the page, as TikTok's script does, from the first start
+ * of a pixel app-kit loaded. The wrappers stay, since Next.js and others wrap them in turn and
+ * restoring would drop theirs. With no TikTokPixel listening they do nothing.
  */
 function watchHistory(): void {
   const w = window as HookWindow;
@@ -211,10 +217,7 @@ function watchHistory(): void {
 
 /** Subscribes to changes of the page's URL, for `useSyncExternalStore`. */
 export function subscribeTikTokLocation(listener: () => void): () => void {
-  if (locationListeners.size === 0) {
-    watchHistory();
-    window.addEventListener("popstate", notifyLocation);
-  }
+  if (locationListeners.size === 0) window.addEventListener("popstate", notifyLocation);
   locationListeners.add(listener);
   return () => {
     locationListeners.delete(listener);
@@ -222,7 +225,6 @@ export function subscribeTikTokLocation(listener: () => void): () => void {
   };
 }
 
-/** The page's URL now. */
 export const tikTokLocation = (): string => window.location.href;
 
 /** No URL on the server, so the first page view waits for the browser. */
@@ -289,6 +291,7 @@ export function startTikTokPixel(pixelId: string, options: ConsentOptions = {}):
   state.granted = true;
   state.revoked = false;
   state.holders++;
+  if (state.tracksNavigation) watchHistory();
   if (resumed && state.pageHref !== window.location.href && send("page")) state.pageHref = window.location.href;
   const held = state;
   const generation = held.generation;
