@@ -57,6 +57,9 @@ const CARD_HEIGHT = {
   inline: "",
 } as const;
 
+// The width is in rem, so it is large text, not a narrow screen, that turns hyphenation on.
+const LARGE_TEXT_HYPHENS = "@max-[12rem]:hyphens-auto";
+
 // Both buttons share one class, so neither choice looks like the expected one.
 const button =
   "min-h-11 w-full rounded-button border border-button-secondary-border px-4 py-2.5 text-sm font-semibold text-button-secondary-text " +
@@ -129,12 +132,12 @@ export function ConsentBanner({
     >
       <div
         className={cx(
-          "pointer-events-auto mx-auto max-w-2xl wrap-break-word hyphens-auto rounded-dialog border border-button-secondary-border bg-dialog-bg p-[20px] shadow-xl sm:p-5",
+          "@container pointer-events-auto mx-auto max-w-2xl wrap-break-word rounded-dialog border border-button-secondary-border bg-dialog-bg p-[20px] shadow-xl sm:p-5",
           CARD_HEIGHT[placement] ?? CARD_HEIGHT.fixed,
         )}
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 id={headingId} className="min-w-0 text-base font-bold text-dialog-title">
+          <h2 id={headingId} className={cx("min-w-0 text-base font-bold text-dialog-title", LARGE_TEXT_HYPHENS)}>
             {text.title}
           </h2>
           {closable && (
@@ -147,7 +150,7 @@ export function ConsentBanner({
             </button>
           )}
         </div>
-        <p id={bodyId} className="mt-1 text-sm text-dialog-text">
+        <p id={bodyId} className={cx("mt-1 text-sm text-dialog-text", LARGE_TEXT_HYPHENS)}>
           {text.body}{" "}
           <Link
             href={cookiesHref}
