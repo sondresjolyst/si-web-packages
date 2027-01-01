@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { getConsent, recheckConsent } from "./consentStore";
 import { isValidTikTokPixelId, startTikTokPixel, stopTikTokPixel, tikTokPageRules } from "./tiktok";
 import { useConsent } from "./useConsent";
@@ -30,6 +30,7 @@ export function TikTokPixel({ pixelId, noticeVersion, maxAgeDays }: TikTokPixelP
   const { ready, marketing } = consent;
   const pathname = usePathname();
   const id = isValidTikTokPixelId(pixelId) ? pixelId : null;
+  const release = useRef<(() => void) | undefined>(undefined);
 
   // A choice can grow too old in an open tab. Each navigation checks it again.
   useEffect(() => {
@@ -43,14 +44,29 @@ export function TikTokPixel({ pixelId, noticeVersion, maxAgeDays }: TikTokPixelP
     if (!getConsent(tikTokPageRules() ?? { noticeVersion, maxAgeDays }).marketing) stopTikTokPixel();
   }, [id, consent, noticeVersion, maxAgeDays]);
 
-  // A layout effect lets go within the commit that leaves the route. Next.js changes the URL in that
-  // commit, and a passive cleanup would run after the page view of a route without a TikTokPixel.
-  useLayoutEffect(() => {
+  // The start waits for the commit's layout effects, so the first page view has the URL a page
+  // cleans in its own layout effect, whatever the order in the tree.
+  useEffect(() => {
     if (!id || !ready || !marketing) return;
     // The first start's ID and rules hold for the page, so a mount that disagrees does not start. On
     // unmount, a cleared ID, or a change of rules, this mount lets go, so no event is sent for it.
-    return startTikTokPixel(id, { noticeVersion, maxAgeDays });
+    const stop = startTikTokPixel(id, { noticeVersion, maxAgeDays });
+    release.current = stop;
+    return () => {
+      stop?.();
+      if (release.current === stop) release.current = undefined;
+    };
   }, [id, ready, marketing, noticeVersion, maxAgeDays]);
+
+  // The release comes within the commit that leaves the route. Next.js changes the URL in that
+  // commit, and a passive cleanup would run after the page view of a route without a TikTokPixel.
+  useLayoutEffect(
+    () => () => {
+      release.current?.();
+      release.current = undefined;
+    },
+    [id, ready, marketing, noticeVersion, maxAgeDays],
+  );
 
   return null;
 }

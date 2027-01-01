@@ -213,6 +213,30 @@ describe("TikTokPixel", () => {
     expect(sent).toEqual(["/", "/products", "/back"]);
   });
 
+  it("sends one page view, for the cleaned URL, when a page after it cleans the URL in a layout effect", async () => {
+    const hrefs: string[] = [];
+    const ttq = [] as unknown as Ttq;
+    ttq.page = () => hrefs.push(window.location.href);
+    ttWindow().ttq = ttq;
+    const CleanAddress = () => {
+      useLayoutEffect(() => {
+        window.history.replaceState(null, "", "/order");
+      }, []);
+      return null;
+    };
+    window.history.replaceState(null, "", "/order?token=secret");
+    navigation.pathname = "/order";
+    setConsent({ marketing: true });
+    render(
+      <>
+        <TikTokPixel pixelId={ID} />
+        <CleanAddress />
+      </>,
+    );
+    await settle();
+    expect(hrefs).toEqual([`${window.location.origin}/order`]);
+  });
+
   it("sends no page view for a route without a TikTokPixel that a Link opens", () => {
     // Next.js pushes the new URL in an insertion effect while it commits the route. React runs the
     // passive effects of a transition only after the browser has painted, and a timer can run
