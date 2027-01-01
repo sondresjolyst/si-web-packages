@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.17.1](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.17.0...app-kit-v1.17.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **app-kit:** count TikTok page views only while a TikTokPixel is mounted ([#203](https://github.com/sondresjolyst/si-web-packages/issues/203)) ([16483be](https://github.com/sondresjolyst/si-web-packages/commit/16483beeec468bf7577e74578b04ce342567a8b4)), closes [#200](https://github.com/sondresjolyst/si-web-packages/issues/200)
+* **app-kit:** send TikTok page views from TikTokPixel's own effect ([#209](https://github.com/sondresjolyst/si-web-packages/issues/209)) ([6903941](https://github.com/sondresjolyst/si-web-packages/commit/6903941a992d11513545e019bbb0323e17c91a38)), closes [#208](https://github.com/sondresjolyst/si-web-packages/issues/208)
+* **app-kit:** stack ConsentBanner buttons at large text sizes ([#204](https://github.com/sondresjolyst/si-web-packages/issues/204)) ([4e9d9b1](https://github.com/sondresjolyst/si-web-packages/commit/4e9d9b105b1de884f9a756a3d34d29a85f058a02)), closes [#199](https://github.com/sondresjolyst/si-web-packages/issues/199)
+
 ## [1.17.0](https://github.com/sondresjolyst/si-web-packages/compare/app-kit-v1.16.0...app-kit-v1.17.0) (2026-12-31)
 
 
